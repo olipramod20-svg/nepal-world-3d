@@ -1,21 +1,18 @@
 /**
- * Nepal World 3D — 3D Controller, Input, Phase 4 Systems & 2D/3D Mode Bridge
+ * Nepal World 3D — Master 3D Controller, Phase 5 HUD & Game Loop
  * (js/core/controller3d.js)
- * Phase 4 Finale / 200+
+ * Phase 5 Finale / 200+
  *
- * Connects Phase 2, Phase 3, and all 5 Phase 4 systems into one smooth 60 FPS loop:
- *   - Phase 2: engine3d, terrain3d, landmarks3d, roads3d, utilities3d, atmosphere3d, traffic3d
+ * Connects Phases 2, 3, 4, and all 4 new Phase 5 systems into one 60 FPS loop:
+ *   - Phase 2: engine3d, terrain3d, landmarks3d, roads3d, utilities3d,
+ *              atmosphere3d, traffic3d
  *   - Phase 3: bridges3d, cityDetails3d, waterAnim3d
  *   - Phase 4: terracesAndFarms3d, switchbacksAndTunnels3d, villages3d,
  *              playerController3d (Playable Traveler), wildlifeAndNpcs3d
- *
- * Features:
- *   - Unlimited 3D zoom: 8m street close-up ↔ 12,000m full-Nepal orbital view
- *   - Seamless Explore Orbit Mode ↔ Playable Traveler Mode (F) + 1st/3rd Person (C)
- *   - Live Phase 4 HUD layer toggles: Farms, Tunnels, Villages, Wildlife/NPCs
- *   - Live player telemetry bar (heading, speed, elevation, stamina, nearest city/village)
- *   - Android virtual touch D-pad + Sprint + Jump + 2-finger pinch zoom
- *   - Zero-error Crash Shield health reporting across all active modules
+ *   - Phase 5: soundscape3d (Procedural Web Audio),
+ *              interiorsAndTeaShops3d (Teahouses, Dhabas & Shrines),
+ *              trekQuests3d (7 Nepal Trek Circuits & Stamp Passport),
+ *              saveAndSettings3d (Autosave, Slots, Presets & JSON Backup)
  */
 (function (global) {
   'use strict';
@@ -27,6 +24,25 @@
 
   function el(id) {
     return document.getElementById(id);
+  }
+
+  function formatCoord(v) {
+    return Math.round(Number(v) || 0);
+  }
+
+  function formatTimeLabel(hours) {
+    const h = ((Number(hours) % 24) + 24) % 24;
+    const hh = Math.floor(h);
+    const mm = Math.floor((h - hh) * 60);
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   function init() {
@@ -45,25 +61,71 @@
     const qualitySel = el('quality-select');
     const weatherSel = el('weather-select');
     const btnTraffic = el('btn-traffic-toggle');
+    const btnResetCam = el('btn-reset-cam');
     const btnZoomIn = el('btn-zoom-in');
     const btnZoomOut = el('btn-zoom-out');
     const btnZoomFull = el('btn-zoom-full');
     const zoomReadout = el('zoom-readout');
 
-    // Phase 4 layer & avatar buttons
+    // Phase 4 HUD controls
     const btnTerraces = el('btn-layer-terraces');
     const btnSwitchbacks = el('btn-layer-switchbacks');
     const btnVillages = el('btn-layer-villages');
     const btnWildlife = el('btn-layer-wildlife');
     const btnPlayerMode = el('btn-player-mode');
     const btnCameraView = el('btn-camera-view');
-
-    // Player telemetry elements
     const pHeading = el('player-heading');
     const pSpeed = el('player-speed');
     const pElev = el('player-elev');
     const pStamina = el('player-stamina-fill');
     const pNearest = el('player-nearest');
+
+    // Phase 5 HUD controls
+    const btnAudioMute = el('btn-audio-mute');
+    const audioVolSlider = el('audio-volume-slider');
+    const btnLayerInteriors = el('btn-layer-interiors');
+    const btnLayerTreks = el('btn-layer-treks');
+    const btnPassport = el('btn-passport');
+    const btnQuickSave = el('btn-quick-save');
+    const interactPrompt = el('interact-prompt');
+    const interactPromptText = el('interact-prompt-text');
+    const trekTracker = el('trek-tracker-pill');
+    const trekTitleEl = el('trek-tracker-title');
+    const trekStopEl = el('trek-tracker-stop');
+    const trekMetaEl = el('trek-tracker-meta');
+    const toastWrap = el('toast-banner');
+
+    // Phase 5 Passport & Save/Settings Drawer
+    const passportModal = el('passport-modal');
+    const btnClosePassport = el('btn-close-passport');
+    const tabBtnTreks = el('tab-btn-treks');
+    const tabBtnStamps = el('tab-btn-stamps');
+    const tabBtnSave = el('tab-btn-save');
+    const panelTreks = el('panel-treks');
+    const panelStamps = el('panel-stamps');
+    const panelSave = el('panel-save');
+    const passportRankBadge = el('passport-rank-badge');
+    const passportRankTitle = el('passport-rank-title');
+    const passportXpText = el('passport-xp-text');
+    const passportXpFill = el('passport-xp-fill');
+    const trekListEl = el('trek-list-container');
+    const stampListEl = el('stamp-list-container');
+    const saveSummaryEl = el('save-summary-text');
+    const saveSlotsEl = el('save-slots-container');
+    const presetRowEl = el('preset-buttons-row');
+    const btnSaveNow = el('btn-save-now');
+    const btnExportSave = el('btn-export-save');
+    const inputImportSave = el('input-import-save');
+    const btnResetSave = el('btn-reset-save');
+
+    // Android touch controls
+    const btnTouchUp = el('btn-touch-up');
+    const btnTouchDown = el('btn-touch-down');
+    const btnTouchLeft = el('btn-touch-left');
+    const btnTouchRight = el('btn-touch-right');
+    const btnTouchSprint = el('btn-touch-sprint');
+    const btnTouchJump = el('btn-touch-jump');
+    const btnTouchInteract = el('btn-touch-interact');
 
     if (!engine || !engine.ready) {
       if (btnMode) {
@@ -72,6 +134,7 @@
       }
       if (controls3d) controls3d.classList.add('hidden');
       if (layerBar) layerBar.classList.add('hidden');
+      if (trekTracker) trekTracker.classList.add('hidden');
       return;
     }
 
@@ -90,7 +153,7 @@
     const cityDetails = WORLD.cityDetails3dFactory ? WORLD.cityDetails3dFactory(engine) : null;
     const waterAnim = WORLD.waterAnim3dFactory ? WORLD.waterAnim3dFactory(engine) : null;
 
-    // Phase 4 World, Village, Wildlife & Playable Traveler Subsystems
+    // Phase 4 Subsystems
     const terraces = WORLD.terracesAndFarms3dFactory ? WORLD.terracesAndFarms3dFactory(engine) : null;
     const switchbacks = WORLD.switchbacksAndTunnels3dFactory ? WORLD.switchbacksAndTunnels3dFactory(engine) : null;
     const villages = WORLD.villages3dFactory
@@ -109,6 +172,20 @@
         })
       : null;
 
+    // Phase 5 Subsystems (Audio, Stopover Interiors, Trek Quests, Save/Settings)
+    const soundscape = WORLD.soundscape3dFactory
+      ? WORLD.soundscape3dFactory({ engine: engine })
+      : null;
+    const interiors = WORLD.interiorsAndTeaShops3dFactory
+      ? WORLD.interiorsAndTeaShops3dFactory({ engine: engine, THREE: engine.THREE, scene: engine.scene, quality: initialQuality })
+      : null;
+    const treks = WORLD.trekQuests3dFactory
+      ? WORLD.trekQuests3dFactory({ engine: engine, THREE: engine.THREE, scene: engine.scene })
+      : null;
+    const saveSys = WORLD.saveAndSettings3dFactory
+      ? WORLD.saveAndSettings3dFactory({ autoLoad: true })
+      : null;
+
     if (terrain) terrain.update(true);
 
     // State flags
@@ -118,392 +195,744 @@
     let switchbacksVisible = true;
     let villagesVisible = true;
     let wildlifeVisible = true;
+    let interiorsVisible = true;
+    let treksVisible = true;
+    let lastTime = performance.now();
+    let hudTimer = 0;
+    let toastTimer = null;
+    let currentNearestInteractable = null;
 
     const keys = new Set();
-    const activePointers = new Map();
-    const touchState = {
-      active: false,
-      id: null,
-      lastX: 0,
-      lastY: 0,
-      button: 0,
-      pinchDist: 0,
-    };
+    const touchState = { up: false, down: false, left: false, right: false, sprint: false, jump: false };
 
     function isPlayerMode() {
-      return !!(mode3d && player && player.isPlayerActive && player.isPlayerActive());
+      return !!(player && typeof player.isPlayerActive === 'function' && player.isPlayerActive());
+    }
+
+    function getFocusXZ() {
+      if (isPlayerMode() && player && typeof player.getPlayerState === 'function') {
+        const ps = player.getPlayerState();
+        if (ps && Number.isFinite(ps.x) && Number.isFinite(ps.z)) return { x: ps.x, z: ps.z };
+      }
+      return { x: WORLD.state.camera.x, z: WORLD.state.camera.z };
+    }
+
+    function showToast(msg, durationMs) {
+      if (!toastWrap || !msg) return;
+      toastWrap.textContent = msg;
+      toastWrap.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastWrap.classList.add('hidden');
+      }, durationMs || 3200);
+    }
+
+    function unlockAudioOnce() {
+      if (soundscape && typeof soundscape.unlock === 'function') {
+        soundscape.unlock();
+      }
+    }
+
+    function syncAudioUI() {
+      if (!soundscape || typeof soundscape.getState !== 'function') return;
+      const st = soundscape.getState();
+      if (btnAudioMute) {
+        btnAudioMute.textContent = st.muted ? 'Audio: Off (M)' : 'Audio: On (M)';
+        btnAudioMute.classList.toggle('active', !st.muted);
+      }
+      if (audioVolSlider && Number.isFinite(st.masterVolume)) {
+        audioVolSlider.value = String(Math.round(st.masterVolume * 100));
+      }
+    }
+
+    function syncLayerButton(btn, label, active) {
+      if (!btn) return;
+      btn.textContent = label + ': ' + (active ? 'On' : 'Off');
+      btn.classList.toggle('active', !!active);
+    }
+
+    function syncAllLayerButtons() {
+      syncLayerButton(btnTraffic, 'Traffic', trafficEnabled);
+      syncLayerButton(btnTerraces, 'Farms', terracesVisible);
+      syncLayerButton(btnSwitchbacks, 'Tunnels', switchbacksVisible);
+      syncLayerButton(btnVillages, 'Villages', villagesVisible);
+      syncLayerButton(btnWildlife, 'Wildlife', wildlifeVisible);
+      syncLayerButton(btnLayerInteriors, 'Tea/Shrines', interiorsVisible);
+      syncLayerButton(btnLayerTreks, 'Treks', treksVisible);
+    }
+
+    function syncModeVisibility() {
+      const pActive = isPlayerMode();
+      if (host3d) host3d.classList.toggle('hidden', !mode3d);
+      if (canvas2d) canvas2d.classList.toggle('hidden', mode3d);
+      if (controls3d) controls3d.classList.toggle('hidden', !mode3d);
+      if (layerBar) layerBar.classList.toggle('hidden', !mode3d);
+      if (playerHudBar) playerHudBar.classList.toggle('hidden', !(mode3d && pActive));
+      if (touchPad) touchPad.classList.toggle('hidden', !(mode3d && pActive));
+      if (trekTracker) trekTracker.classList.toggle('hidden', !(mode3d && treksVisible));
+      if (btnMode) btnMode.textContent = mode3d ? '2D Atlas' : '3D World';
+      if (btnPlayerMode) {
+        btnPlayerMode.textContent = pActive ? 'Orbit (F)' : 'Walk (F)';
+        btnPlayerMode.classList.toggle('active', pActive);
+      }
+      if (btnCameraView) {
+        btnCameraView.disabled = !pActive;
+        if (player && typeof player.getPlayerState === 'function') {
+          const ps = player.getPlayerState();
+          btnCameraView.textContent = ps.view === 'first-person' ? '3rd (C)' : '1st (C)';
+        }
+      }
+      if (WORLD.state) WORLD.state.mode = mode3d ? '3d' : '2d';
     }
 
     function updateZoomReadout() {
       if (!zoomReadout) return;
-      if (mode3d) {
-        if (isPlayerMode()) {
-          const ps = player.getPlayerState();
-          zoomReadout.textContent = ps.view === 'first-person' ? '1st POV' : '3rd Cam';
-        } else {
-          const d = Math.round(engine.rig.targetDistance);
-          zoomReadout.textContent = d >= 1000 ? (d / 1000).toFixed(1) + 'km' : d + 'm';
-        }
+      if (!mode3d) {
+        const z = WORLD.state.camera.zoom || 0.34;
+        zoomReadout.textContent = z.toFixed(2) + 'x';
+      } else if (isPlayerMode() && player) {
+        const ps = player.getPlayerState();
+        zoomReadout.textContent = ps.view === 'first-person' ? '1st POV' : '3rd Cam';
       } else {
-        zoomReadout.textContent = WORLD.state.camera.targetZoom.toFixed(2) + '×';
-      }
-    }
-
-    function syncPlayerUI() {
-      const active = isPlayerMode();
-      if (playerHudBar) playerHudBar.classList.toggle('hidden', !active);
-      if (touchPad) touchPad.classList.toggle('hidden', !active);
-      if (btnPlayerMode) {
-        btnPlayerMode.textContent = active ? 'Orbit (F)' : 'Walk (F)';
-        btnPlayerMode.classList.toggle('active', active);
-      }
-      if (btnCameraView) {
-        btnCameraView.disabled = !active;
-        if (active && player) {
-          const ps = player.getPlayerState();
-          btnCameraView.textContent = ps.view === 'first-person' ? '3rd (C)' : '1st (C)';
-        } else {
-          btnCameraView.textContent = '1st/3rd (C)';
-        }
-      }
-      updateZoomReadout();
-    }
-
-    function updatePlayerTelemetry(ps) {
-      if (!ps) return;
-      if (pHeading) pHeading.textContent = ps.heading || 'N';
-      if (pSpeed) pSpeed.textContent = (ps.speed || 0).toFixed(1) + 'm/s' + (ps.wading ? ' ~' : '');
-      if (pElev) pElev.textContent = (ps.elevationMeters || 0) + 'm';
-      if (pStamina) pStamina.style.width = Math.max(0, Math.min(100, ps.stamina || 0)) + '%';
-      if (pNearest) {
-        if (ps.nearestVillage && ps.nearestVillage.distance < 190) {
-          pNearest.textContent = ps.nearestVillage.name + ' (' + ps.nearestVillage.distance + 'm)';
-        } else if (ps.nearestCity) {
-          pNearest.textContent = ps.nearestCity.name + ' (' + ps.nearestCity.distance + 'm)';
-        } else {
-          pNearest.textContent = 'Wilderness';
-        }
+        const dist = engine.rig && typeof engine.rig.dist === 'number' ? engine.rig.dist : 280;
+        zoomReadout.textContent = dist >= 1000 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm';
       }
     }
 
     function zoomInStep() {
-      if (isPlayerMode()) return;
-      if (mode3d) {
-        if (engine.zoomBy) engine.zoomBy(0.76);
-        else engine.rig.targetDistance = WORLD.api.clamp(engine.rig.targetDistance * 0.76, ZOOM_MIN, ZOOM_MAX);
-      } else {
-        WORLD.state.camera.targetZoom = WORLD.api.clamp(WORLD.state.camera.targetZoom * 1.32, 0.02, 18.0);
+      if (mode3d && engine.rig && !isPlayerMode()) {
+        engine.rig.targetDist = Math.max(ZOOM_MIN, (engine.rig.targetDist || 280) * 0.76);
+      } else if (!mode3d) {
+        WORLD.state.camera.targetZoom = Math.min(18, (WORLD.state.camera.targetZoom || 0.34) * 1.35);
       }
       updateZoomReadout();
     }
 
     function zoomOutStep() {
-      if (isPlayerMode()) return;
-      if (mode3d) {
-        if (engine.zoomBy) engine.zoomBy(1.32);
-        else engine.rig.targetDistance = WORLD.api.clamp(engine.rig.targetDistance * 1.32, ZOOM_MIN, ZOOM_MAX);
-      } else {
-        WORLD.state.camera.targetZoom = WORLD.api.clamp(WORLD.state.camera.targetZoom * 0.76, 0.02, 18.0);
+      if (mode3d && engine.rig && !isPlayerMode()) {
+        engine.rig.targetDist = Math.min(ZOOM_MAX, (engine.rig.targetDist || 280) * 1.32);
+      } else if (!mode3d) {
+        WORLD.state.camera.targetZoom = Math.max(0.02, (WORLD.state.camera.targetZoom || 0.34) * 0.74);
       }
       updateZoomReadout();
     }
 
     function zoomFullOverview() {
-      if (isPlayerMode() && player) {
-        player.setMode('orbit');
-      }
-      if (mode3d) {
-        if (engine.zoomFullNepal) {
-          engine.zoomFullNepal();
-        } else {
-          WORLD.state.camera.x = 0;
-          WORLD.state.camera.z = 0;
-          engine.rig.yaw = 0;
-          engine.rig.pitch = 1.28;
-          engine.rig.targetDistance = 9800;
-        }
-        if (terrain) terrain.update(true);
+      if (mode3d && engine.rig) {
+        if (isPlayerMode() && player) player.setMode('orbit');
+        WORLD.state.camera.x = 0;
+        WORLD.state.camera.z = 0;
+        engine.rig.targetDist = 5200;
+        engine.rig.pitch = 1.05;
       } else {
         WORLD.state.camera.x = 0;
         WORLD.state.camera.z = 0;
-        WORLD.state.camera.targetZoom = 0.075;
+        WORLD.state.camera.targetZoom = 0.08;
       }
-      syncPlayerUI();
+      syncModeVisibility();
+      updateZoomReadout();
     }
 
-    function syncModeVisibility() {
-      if (host3d) host3d.classList.toggle('hidden', !mode3d);
-      if (canvas2d) canvas2d.classList.toggle('hidden', mode3d);
-      if (controls3d) controls3d.classList.toggle('hidden', !mode3d);
-      if (layerBar) layerBar.classList.toggle('hidden', !mode3d);
-      if (btnMode) btnMode.textContent = mode3d ? '2D Atlas' : '3D World';
-      WORLD.state.mode = mode3d ? '3d' : '2d';
-      if (!mode3d && player && player.isPlayerActive()) {
-        player.setMode('orbit');
+    function resetCamera() {
+      if (isPlayerMode() && player) player.setMode('orbit');
+      WORLD.state.camera.x = 1120;
+      WORLD.state.camera.z = 380;
+      if (engine.rig) {
+        engine.rig.yaw = 0;
+        engine.rig.pitch = 0.72;
+        engine.rig.targetDist = 280;
       }
-      if (mode3d) {
-        engine.resize();
-        if (terrain) terrain.update(true);
+      syncModeVisibility();
+      updateZoomReadout();
+      showToast('Camera returned to Kathmandu Valley');
+    }
+
+    function triggerInteract() {
+      if (!interiors || typeof interiors.interact !== 'function') return;
+      unlockAudioOnce();
+      const fp = getFocusXZ();
+      const res = interiors.interact(null, { advanceTime: true });
+      if (res && res.ok) {
+        showToast(res.message, 3800);
+        if (timeSlider && WORLD.state && Number.isFinite(WORLD.state.timeOfDay)) {
+          timeSlider.value = String(WORLD.state.timeOfDay);
+          if (timeReadout) timeReadout.textContent = formatTimeLabel(WORLD.state.timeOfDay);
+        }
+        renderPassportIfOpen();
+      } else {
+        const nearest = interiors.findNearestInteractable(fp.x, fp.z, 250);
+        if (nearest) {
+          showToast('Move closer to ' + nearest.label + ' (' + Math.round(nearest.dist) + 'm away)');
+        }
       }
-      syncPlayerUI();
     }
 
-    function updateTimeReadout(h) {
-      if (!timeReadout) return;
-      const hrs = Math.floor(h) % 24;
-      const mins = Math.round((h - Math.floor(h)) * 60) % 60;
-      timeReadout.textContent = String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+    function updatePlayerAndWorldHUD() {
+      const fp = getFocusXZ();
+      if (isPlayerMode() && player) {
+        const ps = player.getPlayerState();
+        if (pHeading) {
+          const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+          const deg = (((-ps.heading * 180) / Math.PI) % 360 + 360) % 360;
+          pHeading.textContent = dirs[Math.round(deg / 45) % 8];
+        }
+        if (pSpeed) pSpeed.textContent = (ps.speed || 0).toFixed(1) + 'm/s';
+        if (pElev) pElev.textContent = Math.round(ps.elevation || ps.y || 0) + 'm';
+        if (pStamina) pStamina.style.width = Math.round((ps.stamina || 0) * 100) + '%';
+        if (pNearest) pNearest.textContent = ps.nearestPlace || ps.nearestCity || 'Nepal';
+      }
+
+      // Phase 5B: Proximity [E] Interact prompt
+      if (interiors && interactPrompt && interactPromptText) {
+        currentNearestInteractable = interiors.findNearestInteractable(fp.x, fp.z, 13.5);
+        if (mode3d && currentNearestInteractable && interiorsVisible) {
+          interactPromptText.textContent = currentNearestInteractable.prompt;
+          interactPrompt.classList.remove('hidden');
+          if (btnTouchInteract) btnTouchInteract.classList.remove('hidden');
+        } else {
+          interactPrompt.classList.add('hidden');
+          if (btnTouchInteract) btnTouchInteract.classList.add('hidden');
+        }
+      }
+
+      // Phase 5C: Live Trek Tracker Pill
+      if (treks && trekTracker && treksVisible && mode3d) {
+        const cp = treks.getActiveCheckpoint(fp.x, fp.z);
+        if (cp) {
+          trekTracker.classList.remove('hidden');
+          if (trekTitleEl) trekTitleEl.textContent = cp.trekTitle + ' (' + (cp.stepIndex + 1) + '/' + cp.totalSteps + ')';
+          if (trekStopEl) trekStopEl.textContent = cp.label;
+          if (trekMetaEl) trekMetaEl.textContent = cp.cardinal + ' ' + cp.dist + 'm · ~' + cp.etaSeconds + 's';
+        } else {
+          const sum = treks.getSummary();
+          if (trekTitleEl) trekTitleEl.textContent = 'All Treks Complete!';
+          if (trekStopEl) trekStopEl.textContent = sum.rank.title + ' · ' + sum.xp + ' XP';
+          if (trekMetaEl) trekMetaEl.textContent = sum.stampCount + '/' + sum.totalPossibleStamps + ' stamps';
+        }
+      }
+
+      const coordsEl = el('hud-coords');
+      if (coordsEl) coordsEl.textContent = formatCoord(fp.x) + ', ' + formatCoord(fp.z);
+      updateZoomReadout();
     }
 
-    function getPinchDistance() {
-      const pts = Array.from(activePointers.values());
-      if (pts.length < 2) return 0;
-      const dx = pts[0].x - pts[1].x;
-      const dy = pts[0].y - pts[1].y;
-      return Math.sqrt(dx * dx + dy * dy);
+    function setActivePassportTab(tab) {
+      const isTreks = tab === 'treks';
+      const isStamps = tab === 'stamps';
+      const isSave = tab === 'save';
+      if (tabBtnTreks) tabBtnTreks.classList.toggle('active', isTreks);
+      if (tabBtnStamps) tabBtnStamps.classList.toggle('active', isStamps);
+      if (tabBtnSave) tabBtnSave.classList.toggle('active', isSave);
+      if (panelTreks) panelTreks.classList.toggle('hidden', !isTreks);
+      if (panelStamps) panelStamps.classList.toggle('hidden', !isStamps);
+      if (panelSave) panelSave.classList.toggle('hidden', !isSave);
+      renderPassportDrawer();
     }
 
-    function bindTouchHold(buttonEl, onPress, onRelease) {
-      if (!buttonEl) return;
-      const start = function (e) {
+    function renderPassportDrawer() {
+      if (!passportModal || passportModal.classList.contains('hidden')) return;
+
+      if (treks) {
+        const sum = treks.getSummary();
+        if (passportRankBadge) passportRankBadge.textContent = sum.rank.badge;
+        if (passportRankTitle) passportRankTitle.textContent = sum.rank.title;
+        if (passportXpText) passportXpText.textContent = sum.xp + ' XP · ' + sum.completedTreks + '/' + sum.totalTreks + ' Treks';
+        if (passportXpFill) passportXpFill.style.width = Math.round(sum.rank.progress * 100) + '%';
+
+        if (trekListEl) {
+          const allTreks = treks.getTreks();
+          trekListEl.innerHTML = allTreks.map(function (t) {
+            const status = t.completed
+              ? '<span class="pill green">Completed</span>'
+              : (t.active ? '<span class="pill gold">Active</span>' : '<span class="pill cyan">' + escapeHtml(t.difficulty) + '</span>');
+            return (
+              '<div class="trek-card">' +
+                '<div class="trek-card-head">' +
+                  '<strong>' + escapeHtml(t.title) + '</strong>' +
+                  status +
+                '</div>' +
+                '<p class="trek-card-desc">' + escapeHtml(t.summary) + '</p>' +
+                '<div class="trek-card-foot">' +
+                  '<span>' + escapeHtml(t.region) + ' · ' + t.stepIndex + '/' + t.totalSteps + ' stops · +' + t.rewardXp + ' XP</span>' +
+                  '<div class="trek-card-btns">' +
+                    '<button class="hud-btn" data-trek-go="' + escapeHtml(t.id) + '" type="button">Track</button>' +
+                    '<button class="hud-btn primary" data-trek-tp="' + escapeHtml(t.id) + '" type="button">Go</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          trekListEl.querySelectorAll('[data-trek-go]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              treks.startTrek(btn.getAttribute('data-trek-go'), { teleport: false });
+              renderPassportDrawer();
+              showToast('Tracking trek: ' + btn.parentNode.parentNode.parentNode.querySelector('strong').textContent);
+            });
+          });
+          trekListEl.querySelectorAll('[data-trek-tp]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              treks.startTrek(btn.getAttribute('data-trek-tp'), { teleport: true });
+              passportModal.classList.add('hidden');
+              syncModeVisibility();
+              showToast('Teleported to trailhead!');
+            });
+          });
+        }
+
+        if (stampListEl) {
+          const unlocked = treks.getStamps();
+          const bonus = treks.getBonusStampCatalog();
+          let html = unlocked.map(function (st) {
+            return (
+              '<div class="stamp-card unlocked">' +
+                '<strong>' + escapeHtml(st.title) + '</strong>' +
+                '<span>' + escapeHtml(st.category) + ' stamp</span>' +
+              '</div>'
+            );
+          }).join('');
+          html += bonus.filter(function (b) { return !b.unlocked; }).map(function (b) {
+            return (
+              '<div class="stamp-card locked">' +
+                '<strong>' + escapeHtml(b.title) + '</strong>' +
+                '<span>' + escapeHtml(b.desc) + ' (+' + b.xp + ' XP)</span>' +
+              '</div>'
+            );
+          }).join('');
+          stampListEl.innerHTML = html || '<p class="modal-sub">Complete treks and visit teahouses to earn stamps.</p>';
+        }
+      }
+
+      if (saveSys) {
+        if (saveSummaryEl) saveSummaryEl.textContent = saveSys.getSummaryText();
+        if (presetRowEl) {
+          const presets = saveSys.listPresets();
+          presetRowEl.innerHTML = presets.map(function (p) {
+            return '<button class="hud-btn" data-preset="' + escapeHtml(p.id) + '" type="button">' + escapeHtml(p.label) + '</button>';
+          }).join('');
+          presetRowEl.querySelectorAll('[data-preset]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              const res = saveSys.applyPreset(btn.getAttribute('data-preset'));
+              if (res.ok) {
+                syncSettingsToUI(res.settings);
+                showToast('Applied preset: ' + res.label);
+              }
+            });
+          });
+        }
+        if (saveSlotsEl) {
+          const slots = saveSys.listSlots();
+          saveSlotsEl.innerHTML = slots.map(function (s) {
+            const meta = s.empty
+              ? 'Empty backup slot'
+              : (new Date(s.savedAt).toLocaleTimeString() + ' · ' + s.xp + ' XP · ' + s.visitedCount + ' stops');
+            return (
+              '<div class="slot-row">' +
+                '<div><strong>' + escapeHtml(s.slotId.replace('_', ' ').toUpperCase()) + '</strong><span class="slot-meta">' + escapeHtml(meta) + '</span></div>' +
+                '<div class="trek-card-btns">' +
+                  '<button class="hud-btn" data-slot-save="' + escapeHtml(s.slotId) + '" type="button">Save</button>' +
+                  '<button class="hud-btn primary" data-slot-load="' + escapeHtml(s.slotId) + '" type="button"' + (s.empty ? ' disabled' : '') + '>Load</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+          saveSlotsEl.querySelectorAll('[data-slot-save]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              const id = btn.getAttribute('data-slot-save');
+              saveSys.saveToSlot(id);
+              renderPassportDrawer();
+              showToast('Saved backup to ' + id.replace('_', ' '));
+            });
+          });
+          saveSlotsEl.querySelectorAll('[data-slot-load]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              const id = btn.getAttribute('data-slot-load');
+              const res = saveSys.loadFromSlot(id);
+              if (res.ok) {
+                syncSettingsToUI(res.save.settings);
+                syncModeVisibility();
+                showToast('Loaded backup from ' + id.replace('_', ' '));
+              }
+            });
+          });
+        }
+      }
+    }
+
+    function renderPassportIfOpen() {
+      if (passportModal && !passportModal.classList.contains('hidden')) {
+        renderPassportDrawer();
+      }
+    }
+
+    function togglePassportModal(forceTab) {
+      if (!passportModal) return;
+      const opening = passportModal.classList.contains('hidden');
+      if (opening || forceTab) {
+        passportModal.classList.remove('hidden');
+        setActivePassportTab(forceTab || 'treks');
+      } else {
+        passportModal.classList.add('hidden');
+      }
+    }
+
+    function syncSettingsToUI(s) {
+      if (!s) return;
+      if (qualitySel && s.quality) qualitySel.value = s.quality;
+      if (timeSlider && WORLD.state && Number.isFinite(WORLD.state.timeOfDay)) {
+        timeSlider.value = String(WORLD.state.timeOfDay);
+        if (timeReadout) timeReadout.textContent = formatTimeLabel(WORLD.state.timeOfDay);
+      }
+      if (weatherSel && WORLD.state && WORLD.state.weather) weatherSel.value = WORLD.state.weather;
+      if (s.layers) {
+        terracesVisible = !!s.layers.farms;
+        switchbacksVisible = !!s.layers.tunnels;
+        villagesVisible = !!s.layers.villages;
+        wildlifeVisible = !!s.layers.wildlife;
+        interiorsVisible = !!s.layers.interiors;
+        treksVisible = !!s.layers.treks;
+        trafficEnabled = !!s.layers.traffic;
+        if (terraces && terraces.setVisible) terraces.setVisible(terracesVisible);
+        if (switchbacks && switchbacks.setVisible) switchbacks.setVisible(switchbacksVisible);
+        if (villages && villages.setVisible) villages.setVisible(villagesVisible);
+        if (wildlife && wildlife.setVisible) wildlife.setVisible(wildlifeVisible);
+        if (interiors && interiors.setVisible) interiors.setVisible(interiorsVisible);
+        if (treks && treks.setVisible) treks.setVisible(treksVisible);
+        if (traffic && traffic.setVisible) traffic.setVisible(trafficEnabled);
+      }
+      syncAllLayerButtons();
+      syncAudioUI();
+    }
+
+    function pushLayerSetting(key, val) {
+      if (saveSys) {
+        const patch = { layers: {} };
+        patch.layers[key] = !!val;
+        saveSys.updateSettings(patch);
+      }
+    }
+
+    function bindTouchHold(btn, field) {
+      if (!btn) return;
+      function setOn(e) {
         e.preventDefault();
-        e.stopPropagation();
-        onPress();
-      };
-      const end = function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        onRelease();
-      };
-      buttonEl.addEventListener('pointerdown', start);
-      buttonEl.addEventListener('pointerup', end);
-      buttonEl.addEventListener('pointercancel', end);
-      buttonEl.addEventListener('pointerleave', end);
+        unlockAudioOnce();
+        touchState[field] = true;
+        pushVirtualInput();
+      }
+      function setOff(e) {
+        if (e) e.preventDefault();
+        touchState[field] = false;
+        pushVirtualInput();
+      }
+      btn.addEventListener('pointerdown', setOn);
+      btn.addEventListener('pointerup', setOff);
+      btn.addEventListener('pointercancel', setOff);
+      btn.addEventListener('pointerleave', setOff);
     }
 
-    function bindLayerToggle(btn, label, sys, getter, setter) {
-      if (!btn || !sys) return;
-      btn.addEventListener('click', function () {
-        const next = !getter();
-        setter(next);
-        if (typeof sys.setVisible === 'function') sys.setVisible(next);
-        btn.textContent = label + ': ' + (next ? 'On' : 'Off');
-        btn.classList.toggle('active', next);
+    function pushVirtualInput() {
+      if (!player || typeof player.setVirtualInput !== 'function') return;
+      const moveX = (touchState.right ? 1 : 0) - (touchState.left ? 1 : 0);
+      const moveY = (touchState.up ? 1 : 0) - (touchState.down ? 1 : 0);
+      player.setVirtualInput({
+        moveX: moveX,
+        moveY: moveY,
+        sprint: touchState.sprint,
+        jump: touchState.jump,
       });
     }
 
     function bindEvents() {
+      // Unlock Web Audio on first click/touch/key
+      global.addEventListener('pointerdown', unlockAudioOnce, { once: true, passive: true });
+      global.addEventListener('keydown', unlockAudioOnce, { once: true });
+
       if (btnMode) {
         btnMode.addEventListener('click', function () {
           mode3d = !mode3d;
           syncModeVisibility();
+          updateZoomReadout();
         });
       }
 
-      if (btnZoomIn) btnZoomIn.addEventListener('click', zoomInStep);
-      if (btnZoomOut) btnZoomOut.addEventListener('click', zoomOutStep);
-      if (btnZoomFull) btnZoomFull.addEventListener('click', zoomFullOverview);
-
       if (timeSlider) {
-        timeSlider.value = String(WORLD.state.timeOfDay);
-        updateTimeReadout(WORLD.state.timeOfDay);
         timeSlider.addEventListener('input', function () {
-          const val = Number(timeSlider.value);
-          engine.updateDayNight(val);
-          updateTimeReadout(val);
-          if (utilities) utilities.update(val);
+          const val = parseFloat(timeSlider.value);
+          WORLD.state.timeOfDay = val;
+          if (timeReadout) timeReadout.textContent = formatTimeLabel(val);
+          WORLD.hooks.emit('environment:timeChanged', { timeOfDay: val, source: 'hud' });
+        });
+      }
+
+      if (weatherSel) {
+        weatherSel.addEventListener('change', function () {
+          WORLD.state.weather = weatherSel.value;
+          WORLD.hooks.emit('atmosphere:weatherChanged', { weather: weatherSel.value, source: 'hud' });
+          WORLD.hooks.emit('environment:weatherChanged', { weather: weatherSel.value, source: 'hud' });
         });
       }
 
       if (qualitySel) {
-        qualitySel.value = initialQuality;
         qualitySel.addEventListener('change', function () {
-          engine.setQuality(qualitySel.value);
+          const q = qualitySel.value;
+          if (engine.setQuality) engine.setQuality(q);
+          WORLD.state.quality = q;
+          WORLD.hooks.emit('engine3d:qualityChanged', { quality: q, source: 'hud' });
         });
       }
 
-      if (weatherSel && atmosphere) {
-        weatherSel.value = atmosphere.getWeather();
-        weatherSel.addEventListener('change', function () {
-          atmosphere.setWeather(weatherSel.value);
-        });
-      }
-
-      if (btnTraffic && traffic) {
+      if (btnTraffic) {
         btnTraffic.addEventListener('click', function () {
           trafficEnabled = !trafficEnabled;
-          traffic.setEnabled(trafficEnabled);
-          btnTraffic.textContent = trafficEnabled ? 'Traffic: On' : 'Traffic: Off';
+          if (traffic && traffic.setVisible) traffic.setVisible(trafficEnabled);
+          syncLayerButton(btnTraffic, 'Traffic', trafficEnabled);
+          pushLayerSetting('traffic', trafficEnabled);
         });
       }
 
-      // Phase 4 Layer Toggles
-      bindLayerToggle(btnTerraces, 'Farms', terraces, function () { return terracesVisible; }, function (v) { terracesVisible = v; });
-      bindLayerToggle(btnSwitchbacks, 'Tunnels', switchbacks, function () { return switchbacksVisible; }, function (v) { switchbacksVisible = v; });
-      bindLayerToggle(btnVillages, 'Villages', villages, function () { return villagesVisible; }, function (v) { villagesVisible = v; });
-      bindLayerToggle(btnWildlife, 'Wildlife', wildlife, function () { return wildlifeVisible; }, function (v) { wildlifeVisible = v; });
+      if (btnTerraces) {
+        btnTerraces.addEventListener('click', function () {
+          terracesVisible = !terracesVisible;
+          if (terraces && terraces.setVisible) terraces.setVisible(terracesVisible);
+          syncLayerButton(btnTerraces, 'Farms', terracesVisible);
+          pushLayerSetting('farms', terracesVisible);
+        });
+      }
 
-      // Phase 4 Playable Traveler Buttons
+      if (btnSwitchbacks) {
+        btnSwitchbacks.addEventListener('click', function () {
+          switchbacksVisible = !switchbacksVisible;
+          if (switchbacks && switchbacks.setVisible) switchbacks.setVisible(switchbacksVisible);
+          syncLayerButton(btnSwitchbacks, 'Tunnels', switchbacksVisible);
+          pushLayerSetting('tunnels', switchbacksVisible);
+        });
+      }
+
+      if (btnVillages) {
+        btnVillages.addEventListener('click', function () {
+          villagesVisible = !villagesVisible;
+          if (villages && villages.setVisible) villages.setVisible(villagesVisible);
+          syncLayerButton(btnVillages, 'Villages', villagesVisible);
+          pushLayerSetting('villages', villagesVisible);
+        });
+      }
+
+      if (btnWildlife) {
+        btnWildlife.addEventListener('click', function () {
+          wildlifeVisible = !wildlifeVisible;
+          if (wildlife && wildlife.setVisible) wildlife.setVisible(wildlifeVisible);
+          syncLayerButton(btnWildlife, 'Wildlife', wildlifeVisible);
+          pushLayerSetting('wildlife', wildlifeVisible);
+        });
+      }
+
+      if (btnLayerInteriors) {
+        btnLayerInteriors.addEventListener('click', function () {
+          interiorsVisible = !interiorsVisible;
+          if (interiors && interiors.setVisible) interiors.setVisible(interiorsVisible);
+          syncLayerButton(btnLayerInteriors, 'Tea/Shrines', interiorsVisible);
+          pushLayerSetting('interiors', interiorsVisible);
+        });
+      }
+
+      if (btnLayerTreks) {
+        btnLayerTreks.addEventListener('click', function () {
+          treksVisible = !treksVisible;
+          if (treks && treks.setVisible) treks.setVisible(treksVisible);
+          syncLayerButton(btnLayerTreks, 'Treks', treksVisible);
+          syncModeVisibility();
+          pushLayerSetting('treks', treksVisible);
+        });
+      }
+
+      if (btnAudioMute && soundscape) {
+        btnAudioMute.addEventListener('click', function () {
+          unlockAudioOnce();
+          soundscape.toggleMute();
+          syncAudioUI();
+        });
+      }
+
+      if (audioVolSlider && soundscape) {
+        audioVolSlider.addEventListener('input', function () {
+          unlockAudioOnce();
+          soundscape.setMasterVolume(parseFloat(audioVolSlider.value) / 100);
+          syncAudioUI();
+        });
+      }
+
       if (btnPlayerMode && player) {
         btnPlayerMode.addEventListener('click', function () {
-          if (!mode3d) {
-            mode3d = true;
-            syncModeVisibility();
-          }
           player.toggleMode();
-          syncPlayerUI();
+          syncModeVisibility();
+          updateZoomReadout();
         });
       }
 
       if (btnCameraView && player) {
         btnCameraView.addEventListener('click', function () {
-          if (isPlayerMode()) {
-            player.toggleCameraView();
-            syncPlayerUI();
-          }
+          if (isPlayerMode()) player.toggleCameraView();
+          syncModeVisibility();
+          updateZoomReadout();
         });
       }
 
-      // Android Virtual Touch D-Pad + Sprint + Jump
-      if (player) {
-        bindTouchHold(el('btn-touch-up'), function () { player.setVirtualInput({ moveY: 1 }); }, function () { player.setVirtualInput({ moveY: 0 }); });
-        bindTouchHold(el('btn-touch-down'), function () { player.setVirtualInput({ moveY: -1 }); }, function () { player.setVirtualInput({ moveY: 0 }); });
-        bindTouchHold(el('btn-touch-left'), function () { player.setVirtualInput({ moveX: -1 }); }, function () { player.setVirtualInput({ moveX: 0 }); });
-        bindTouchHold(el('btn-touch-right'), function () { player.setVirtualInput({ moveX: 1 }); }, function () { player.setVirtualInput({ moveX: 0 }); });
-        bindTouchHold(el('btn-touch-sprint'), function () { player.setVirtualInput({ sprint: true }); }, function () { player.setVirtualInput({ sprint: false }); });
-        bindTouchHold(el('btn-touch-jump'), function () { player.setVirtualInput({ jump: true }); }, function () { player.setVirtualInput({ jump: false }); });
-      }
+      if (btnResetCam) btnResetCam.addEventListener('click', resetCamera);
+      if (btnZoomIn) btnZoomIn.addEventListener('click', zoomInStep);
+      if (btnZoomOut) btnZoomOut.addEventListener('click', zoomOutStep);
+      if (btnZoomFull) btnZoomFull.addEventListener('click', zoomFullOverview);
+      if (interactPrompt) interactPrompt.addEventListener('click', triggerInteract);
+      if (trekTracker) trekTracker.addEventListener('click', function () { togglePassportModal('treks'); });
+      if (btnPassport) btnPassport.addEventListener('click', function () { togglePassportModal('treks'); });
+      if (btnClosePassport) btnClosePassport.addEventListener('click', function () {
+        if (passportModal) passportModal.classList.add('hidden');
+      });
+      if (tabBtnTreks) tabBtnTreks.addEventListener('click', function () { setActivePassportTab('treks'); });
+      if (tabBtnStamps) tabBtnStamps.addEventListener('click', function () { setActivePassportTab('stamps'); });
+      if (tabBtnSave) tabBtnSave.addEventListener('click', function () { setActivePassportTab('save'); });
 
-      const btnResetCam = el('btn-reset-cam');
-      if (btnResetCam) {
-        btnResetCam.addEventListener('click', function () {
-          if (isPlayerMode() && player) {
-            player.setMode('orbit');
-          }
-          engine.resetView();
-          syncPlayerUI();
+      if (btnQuickSave && saveSys) {
+        btnQuickSave.addEventListener('click', function () {
+          saveSys.saveNow('Quick Save');
+          showToast('Game saved to browser storage!');
+          renderPassportIfOpen();
+        });
+      }
+      if (btnSaveNow && saveSys) {
+        btnSaveNow.addEventListener('click', function () {
+          saveSys.saveNow('Manual Save');
+          showToast('Progress saved!');
+          renderPassportDrawer();
+        });
+      }
+      if (btnExportSave && saveSys) {
+        btnExportSave.addEventListener('click', function () {
+          const res = saveSys.downloadBackup();
+          showToast(res.ok ? ('Exported ' + res.filename) : 'Export unavailable in this browser');
+        });
+      }
+      if (inputImportSave && saveSys) {
+        inputImportSave.addEventListener('change', function () {
+          const file = inputImportSave.files && inputImportSave.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            const text = String(reader.result || '');
+            const check = saveSys.verifyEnvelope(text);
+            if (!check.valid) {
+              showToast('Invalid save file: ' + check.reason, 4200);
+              return;
+            }
+            const res = saveSys.importJSON(text);
+            if (res.ok) {
+              syncSettingsToUI(res.save.settings);
+              syncModeVisibility();
+              renderPassportDrawer();
+              showToast('Save imported! (' + check.playtime + ' · ' + check.xp + ' XP)');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+      if (btnResetSave && saveSys) {
+        btnResetSave.addEventListener('click', function () {
+          if (global.confirm && !global.confirm('Reset saved trek progress and stopovers?')) return;
+          saveSys.resetAll({ keepSettings: true });
+          syncSettingsToUI(saveSys.getSettings());
+          renderPassportDrawer();
+          showToast('Progress reset to fresh journey.');
         });
       }
 
+      // Keyboard controls
       global.addEventListener('keydown', function (e) {
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
         const k = e.key.toLowerCase();
         keys.add(k);
+
         if (k === '+' || k === '=') zoomInStep();
         else if (k === '-' || k === '_') zoomOutStep();
         else if (k === '0') zoomFullOverview();
+        else if (k === 'm' && soundscape) {
+          soundscape.toggleMute();
+          syncAudioUI();
+        } else if (k === 'e' && currentNearestInteractable && interiorsVisible) {
+          triggerInteract();
+        } else if (k === 'p') {
+          togglePassportModal();
+        } else if (k === 'k' && saveSys) {
+          saveSys.saveNow('Quick Save');
+          showToast('Quick-saved!');
+        } else if (k === 't' && treks) {
+          treksVisible = !treksVisible;
+          treks.setVisible(treksVisible);
+          syncLayerButton(btnLayerTreks, 'Treks', treksVisible);
+          syncModeVisibility();
+          pushLayerSetting('treks', treksVisible);
+        } else if (k === 'escape' && passportModal && !passportModal.classList.contains('hidden')) {
+          passportModal.classList.add('hidden');
+        }
       });
+
       global.addEventListener('keyup', function (e) {
         keys.delete(e.key.toLowerCase());
       });
 
-      const dom = engine.renderer.domElement;
-      dom.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      // Android touch bindings
+      bindTouchHold(btnTouchUp, 'up');
+      bindTouchHold(btnTouchDown, 'down');
+      bindTouchHold(btnTouchLeft, 'left');
+      bindTouchHold(btnTouchRight, 'right');
+      bindTouchHold(btnTouchSprint, 'sprint');
+      bindTouchHold(btnTouchJump, 'jump');
+      if (btnTouchInteract) btnTouchInteract.addEventListener('click', triggerInteract);
 
-      dom.addEventListener('pointerdown', function (e) {
-        if (isPlayerMode()) return;
-        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (activePointers.size === 2) {
-          touchState.pinchDist = getPinchDistance();
-        } else {
-          touchState.active = true;
-          touchState.id = e.pointerId;
-          touchState.lastX = e.clientX;
-          touchState.lastY = e.clientY;
-          touchState.button = e.button;
-        }
-        try { dom.setPointerCapture(e.pointerId); } catch (_) {}
+      // Cross-system hooks
+      WORLD.hooks.on('player:modeChanged', function () {
+        syncModeVisibility();
+        updateZoomReadout();
       });
-
-      dom.addEventListener('pointermove', function (e) {
-        if (isPlayerMode()) return;
-        if (activePointers.has(e.pointerId)) {
-          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        }
-
-        if (activePointers.size >= 2) {
-          const dist = getPinchDistance();
-          if (touchState.pinchDist > 12 && dist > 12) {
-            const ratio = touchState.pinchDist / dist;
-            if (engine.zoomBy) engine.zoomBy(ratio);
-            else engine.rig.targetDistance = WORLD.api.clamp(engine.rig.targetDistance * ratio, ZOOM_MIN, ZOOM_MAX);
-            updateZoomReadout();
-          }
-          touchState.pinchDist = dist;
-          return;
-        }
-
-        if (!touchState.active || e.pointerId !== touchState.id) return;
-        const dx = e.clientX - touchState.lastX;
-        const dy = e.clientY - touchState.lastY;
-        touchState.lastX = e.clientX;
-        touchState.lastY = e.clientY;
-
-        if (touchState.button === 2 || e.shiftKey) {
-          engine.rig.yaw -= dx * 0.0065;
-          engine.rig.pitch = WORLD.api.clamp(engine.rig.pitch + dy * 0.005, 0.08, 1.52);
-        } else {
-          const panSpeed = engine.rig.distance * 0.0022;
-          const sinY = Math.sin(engine.rig.yaw);
-          const cosY = Math.cos(engine.rig.yaw);
-          WORLD.state.camera.x -= (dx * cosY + dy * sinY) * panSpeed;
-          WORLD.state.camera.z -= (-dx * sinY + dy * cosY) * panSpeed;
-          WORLD.api.guardCameraAndPlayer();
+      WORLD.hooks.on('player:viewChanged', function () {
+        syncModeVisibility();
+        updateZoomReadout();
+      });
+      WORLD.hooks.on('treks:checkpointReached', function (payload) {
+        if (!payload) return;
+        const msg = payload.trekCompleted
+          ? 'Trek Complete: ' + payload.trekTitle + ' (+' + payload.earnedXp + ' XP)!'
+          : 'Reached ' + payload.stopLabel + ' (+' + payload.earnedXp + ' XP)';
+        showToast(msg, 4200);
+        renderPassportIfOpen();
+      });
+      WORLD.hooks.on('treks:stampUnlocked', function (payload) {
+        if (payload && payload.stamp) {
+          showToast('Stamp Unlocked: ' + payload.stamp.title + '!', 3800);
+          renderPassportIfOpen();
         }
       });
-
-      const endPtr = function (e) {
-        activePointers.delete(e.pointerId);
-        if (activePointers.size < 2) touchState.pinchDist = 0;
-        if (e.pointerId === touchState.id) {
-          touchState.active = false;
-          touchState.id = null;
-        }
-      };
-      dom.addEventListener('pointerup', endPtr);
-      dom.addEventListener('pointercancel', endPtr);
-
-      dom.addEventListener(
-        'wheel',
-        function (e) {
-          if (isPlayerMode()) return;
-          e.preventDefault();
-          const factor = e.deltaY > 0 ? 1.15 : 0.86;
-          if (engine.zoomBy) engine.zoomBy(factor);
-          else engine.rig.targetDistance = WORLD.api.clamp(engine.rig.targetDistance * factor, ZOOM_MIN, ZOOM_MAX);
-          updateZoomReadout();
-        },
-        { passive: false }
-      );
-
-      // Sync terrain & player when jumping via Atlas / Fast Travel
       WORLD.hooks.on('camera:jumped', function (payload) {
         if (isPlayerMode() && player && payload && typeof payload.x === 'number' && typeof payload.z === 'number') {
-          player.teleportTo(payload.x, payload.z);
+          player.teleportTo(payload.x, payload.z, { mode: 'player' });
         }
-        if (terrain) terrain.update(true);
-        updateZoomReadout();
-      }, 'core/controller3d');
-
-      WORLD.hooks.on('player:modeChanged', syncPlayerUI, 'core/controller3d');
-      WORLD.hooks.on('player:viewChanged', syncPlayerUI, 'core/controller3d');
-      WORLD.hooks.on('player:moved', updatePlayerTelemetry, 'core/controller3d');
+      });
     }
 
-    let lastNow = performance.now();
+    // Master 60 FPS Loop
     function loop3d(now) {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
-      lastNow = now;
+      const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.05);
+      lastTime = now;
 
       if (mode3d && !WORLD.state.paused) {
-        WORLD.api.safeExecute('core/controller3d', function () {
+        WORLD.api.safeRun('controller3d.loop', function () {
           const playerActive = isPlayerMode();
 
-          if (!playerActive) {
+          if (!playerActive && engine.rig) {
+            const distScale = Math.max(0.45, Math.min(20, (engine.rig.dist || 280) / 180));
             const boost = keys.has('shift') ? 2.8 : 1.0;
-            const moveSpeed = (200 + engine.rig.distance * 0.65) * boost * dt;
-            const sinY = Math.sin(engine.rig.yaw);
-            const cosY = Math.cos(engine.rig.yaw);
+            const moveSpeed = 140 * distScale * boost * dt;
+            const sinY = Math.sin(engine.rig.yaw || 0);
+            const cosY = Math.cos(engine.rig.yaw || 0);
 
             let fwd = 0;
             let right = 0;
@@ -512,17 +941,18 @@
             if (keys.has('d') || keys.has('arrowright')) right += 1;
             if (keys.has('a') || keys.has('arrowleft')) right -= 1;
             if (keys.has('q')) engine.rig.yaw += 1.2 * dt;
-            if (keys.has('e')) engine.rig.yaw -= 1.2 * dt;
+            if (keys.has('e') && !currentNearestInteractable) engine.rig.yaw -= 1.2 * dt;
 
             if (fwd !== 0 || right !== 0) {
               WORLD.state.camera.x += (-sinY * fwd + cosY * right) * moveSpeed;
               WORLD.state.camera.z += (-cosY * fwd - sinY * right) * moveSpeed;
               WORLD.api.guardCameraAndPlayer();
             }
-          } else {
+          } else if (player) {
             player.update(dt);
           }
 
+          const fp = getFocusXZ();
           if (terrain) terrain.update(false);
           if (utilities) utilities.update(WORLD.state.timeOfDay);
           if (atmosphere) atmosphere.update(dt, WORLD.state.timeOfDay);
@@ -532,6 +962,18 @@
           if (switchbacks && typeof switchbacks.update === 'function') switchbacks.update(dt);
           if (villages && typeof villages.update === 'function') villages.update(dt);
           if (wildlife && typeof wildlife.update === 'function') wildlife.update(dt);
+
+          // Phase 5 updates
+          if (soundscape && typeof soundscape.update === 'function') soundscape.update(dt);
+          if (interiors && typeof interiors.update === 'function') interiors.update(dt, fp.x, fp.z);
+          if (treks && typeof treks.update === 'function') treks.update(dt, fp.x, fp.z);
+          if (saveSys && typeof saveSys.update === 'function') saveSys.update(dt);
+
+          hudTimer += dt;
+          if (hudTimer >= 0.14) {
+            hudTimer = 0;
+            updatePlayerAndWorldHUD();
+          }
 
           if (playerActive && engine.renderer && engine.scene && engine.camera) {
             engine.renderer.render(engine.scene, engine.camera);
@@ -544,19 +986,26 @@
       global.requestAnimationFrame(loop3d);
     }
 
-    WORLD.state.phase = 4;
-    WORLD.state.version = '0.4.0-3d';
+    WORLD.state.phase = 5;
+    WORLD.state.version = '0.5.0-3d';
     bindEvents();
+    if (saveSys) syncSettingsToUI(saveSys.getSettings());
+    else syncAllLayerButtons();
+    syncAudioUI();
     syncModeVisibility();
+    updatePlayerAndWorldHUD();
 
     const bridgeCount = bridges ? (bridges.getStats().highwayBridges + bridges.getStats().suspensionBridges) : 0;
     const villageCount = villages ? villages.getStats().villages : 0;
     const npcCount = wildlife ? wildlife.getStats().npcs : 0;
+    const stopCount = interiors ? interiors.getStats().totalSites : 0;
+    const trekCount = treks ? treks.getTreks().length : 0;
 
     WORLD.api.setModuleHealth(
       'core/controller3d',
       'ok',
-      'Phase 4 active · ' + bridgeCount + ' bridges · ' + villageCount + ' villages · ' + npcCount + ' NPCs · Playable Avatar'
+      'Phase 5 active · ' + bridgeCount + ' bridges · ' + villageCount + ' villages · ' +
+        npcCount + ' NPCs · ' + stopCount + ' tea/shrines · ' + trekCount + ' treks'
     );
     global.requestAnimationFrame(loop3d);
   }
