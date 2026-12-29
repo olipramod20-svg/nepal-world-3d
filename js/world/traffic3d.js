@@ -1,16 +1,6 @@
 /**
  * Nepal World 3D — Living Road Traffic System (js/world/traffic3d.js)
- * Phase 2 / 200+
- *
- * Animates authentic Nepali vehicles smoothly across all 60+ real road corridors:
- *   - Classic Nepali Highway Buses (color-coded red/blue/yellow/green roofs)
- *   - Cargo Trucks on East-West & Prithvi Highways
- *   - Micro Vans & City Taxis around Kathmandu, Pokhara, Lalitpur, Bhaktapur, Biratnagar
- *   - Mountain 4x4 Jeeps on Karnali & Himalayan corridors
- *   - Auto-Rickshaws / Tempos on Terai plains roads
- *
- * Uses batched InstancedMesh bodies + roofs + glowing headlights/taillights at night
- * for steady 60 FPS on Lenovo i5 iGPU + Android phones.
+ * Phase 2 / 200+ (Hotfix: WORLD.api getters & road.kind)
  */
 (function (global) {
   'use strict';
@@ -21,12 +11,12 @@
   }
 
   const VEHICLE_SPECS = {
-    bus: { length: 11.2, width: 3.1, height: 3.6, speed: 34, wheelY: 0.7 },
-    truck: { length: 12.6, width: 3.3, height: 4.1, speed: 26, wheelY: 0.8 },
-    van: { length: 5.8, width: 2.5, height: 2.6, speed: 40, wheelY: 0.55 },
-    car: { length: 4.6, width: 2.2, height: 1.85, speed: 46, wheelY: 0.45 },
-    jeep: { length: 5.0, width: 2.4, height: 2.35, speed: 30, wheelY: 0.55 },
-    tempo: { length: 3.4, width: 1.9, height: 2.1, speed: 28, wheelY: 0.4 },
+    bus: { length: 11.2, width: 3.1, height: 3.6, speed: 34 },
+    truck: { length: 12.6, width: 3.3, height: 4.1, speed: 26 },
+    van: { length: 5.8, width: 2.5, height: 2.6, speed: 40 },
+    car: { length: 4.6, width: 2.2, height: 1.85, speed: 46 },
+    jeep: { length: 5.0, width: 2.4, height: 2.35, speed: 30 },
+    tempo: { length: 3.4, width: 1.9, height: 2.1, speed: 28 },
   };
 
   const BODY_COLORS = {
@@ -40,11 +30,7 @@
 
   function createTraffic3D(engine) {
     if (!engine || !engine.ready) {
-      return {
-        update: function () {},
-        setEnabled: function () {},
-        getVehicleCount: function () { return 0; },
-      };
+      return { update: function () {}, setEnabled: function () {}, getVehicleCount: function () { return 0; } };
     }
 
     const THREE = engine.THREE;
@@ -52,10 +38,11 @@
     root.name = 'traffic-3d-root';
     engine.scene.add(root);
 
-    const atlas = WORLD.atlas || { cities: [], roads: [] };
+    const cities = WORLD.api.getCities ? WORLD.api.getCities() : [];
+    const roads = WORLD.api.getRoads ? WORLD.api.getRoads() : [];
     const cityMap = new Map();
-    for (let i = 0; i < atlas.cities.length; i++) {
-      cityMap.set(atlas.cities[i].id, atlas.cities[i]);
+    for (let i = 0; i < cities.length; i++) {
+      cityMap.set(cities[i].id, cities[i]);
     }
 
     function getGroundY(x, z) {
@@ -75,67 +62,33 @@
     const maxVehicles = q === 'low' ? 68 : q === 'high' ? 190 : 124;
 
     const lanes = [];
-    const roads = atlas.roads || [];
     for (let i = 0; i < roads.length; i++) {
       const road = roads[i];
-      if (road.type === 'trail') continue;
+      if (road.kind === 'trail') continue;
       const a = cityMap.get(road.from);
       const b = cityMap.get(road.to);
       if (!a || !b) continue;
-
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const len = Math.sqrt(dx * dx + dz * dz);
       if (len < 24) continue;
-
       const ux = dx / len;
       const uz = dz / len;
-      const sideX = uz;
-      const sideZ = -ux;
-
       lanes.push({
-        type: road.type,
-        ax: a.x,
-        az: a.z,
-        bx: b.x,
-        bz: b.z,
-        dx: dx,
-        dz: dz,
-        ux: ux,
-        uz: uz,
-        sideX: sideX,
-        sideZ: sideZ,
-        len: len,
-        laneOffset: road.type === 'highway' ? 2.5 : road.type === 'avenue' ? 2.0 : 1.4,
+        type: road.kind,
+        ax: a.x, az: a.z, dx: dx, dz: dz, ux: ux, uz: uz,
+        sideX: uz, sideZ: -ux, len: len,
+        laneOffset: road.kind === 'highway' ? 2.5 : road.kind === 'avenue' ? 2.0 : 1.4,
       });
     }
 
     function pickVehicleType(roadType) {
       const r = rand();
-      if (roadType === 'highway') {
-        if (r < 0.24) return 'bus';
-        if (r < 0.48) return 'truck';
-        if (r < 0.68) return 'van';
-        if (r < 0.9) return 'car';
-        return 'jeep';
-      }
-      if (roadType === 'mountain') {
-        if (r < 0.56) return 'jeep';
-        if (r < 0.82) return 'bus';
-        return 'truck';
-      }
-      if (roadType === 'safari') {
-        return r < 0.85 ? 'jeep' : 'van';
-      }
-      if (roadType === 'old-road') {
-        if (r < 0.45) return 'tempo';
-        if (r < 0.78) return 'car';
-        return 'van';
-      }
-      if (r < 0.28) return 'car';
-      if (r < 0.52) return 'van';
-      if (r < 0.72) return 'bus';
-      return 'tempo';
+      if (roadType === 'highway') return r < 0.24 ? 'bus' : r < 0.48 ? 'truck' : r < 0.68 ? 'van' : r < 0.9 ? 'car' : 'jeep';
+      if (roadType === 'mountain') return r < 0.56 ? 'jeep' : r < 0.82 ? 'bus' : 'truck';
+      if (roadType === 'safari') return r < 0.85 ? 'jeep' : 'van';
+      if (roadType === 'old-road') return r < 0.45 ? 'tempo' : r < 0.78 ? 'car' : 'van';
+      return r < 0.28 ? 'car' : r < 0.52 ? 'van' : r < 0.72 ? 'bus' : 'tempo';
     }
 
     const vehicles = [];
@@ -145,19 +98,11 @@
         const vType = pickVehicleType(lane.type);
         const spec = VEHICLE_SPECS[vType];
         const palette = BODY_COLORS[vType];
-        const color = palette[Math.floor(rand() * palette.length)];
-        const dir = rand() > 0.5 ? 1 : -1;
-        const speedFactor = 0.8 + rand() * 0.45;
-        const speedWorld = (spec.speed * speedFactor) / lane.len;
-
         vehicles.push({
-          lane: lane,
-          type: vType,
-          spec: spec,
-          color: color,
-          dir: dir,
-          t: rand(),
-          speedT: speedWorld,
+          lane: lane, type: vType, spec: spec,
+          color: palette[Math.floor(rand() * palette.length)],
+          dir: rand() > 0.5 ? 1 : -1, t: rand(),
+          speedT: (spec.speed * (0.8 + rand() * 0.45)) / lane.len,
         });
       }
     }
@@ -165,57 +110,22 @@
     const count = vehicles.length;
     if (count === 0) {
       WORLD.api.setModuleHealth('world/traffic3d', 'ok', '0 active vehicles');
-      return {
-        update: function () {},
-        setEnabled: function () {},
-        getVehicleCount: function () { return 0; },
-      };
+      return { update: function () {}, setEnabled: function () {}, getVehicleCount: function () { return 0; } };
     }
 
-    const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
-    const cabinGeo = new THREE.BoxGeometry(0.92, 0.52, 0.56);
-    const lightGeo = new THREE.BoxGeometry(0.28, 0.2, 0.22);
-
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.45,
-      metalness: 0.22,
-    });
-    const cabinMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.2,
-      metalness: 0.65,
-    });
-    const headlightMat = new THREE.MeshBasicMaterial({
-      color: 0xfff7cc,
-      transparent: true,
-      opacity: 0.25,
-    });
-    const taillightMat = new THREE.MeshBasicMaterial({
-      color: 0xff3b30,
-      transparent: true,
-      opacity: 0.35,
-    });
-
-    const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
-    const cabinInst = new THREE.InstancedMesh(cabinGeo, cabinMat, count);
-    const headInst = new THREE.InstancedMesh(lightGeo, headlightMat, count);
-    const tailInst = new THREE.InstancedMesh(lightGeo, taillightMat, count);
-
-    bodyInst.name = 'traffic-bodies';
-    cabinInst.name = 'traffic-cabins';
-    headInst.name = 'traffic-headlights';
-    tailInst.name = 'traffic-taillights';
+    const bodyInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.22 }), count);
+    const cabinInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 0.52, 0.56), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2, metalness: 0.65 }), count);
+    const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.25 });
+    const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.35 });
+    const headInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.2, 0.22), headlightMat, count);
+    const tailInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.2, 0.22), taillightMat, count);
 
     const tmpColor = new THREE.Color();
     for (let i = 0; i < count; i++) {
       tmpColor.setHex(vehicles[i].color);
       bodyInst.setColorAt(i, tmpColor);
     }
-    if (bodyInst.instanceColor) {
-      bodyInst.instanceColor.needsUpdate = true;
-    }
-
+    if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
     root.add(bodyInst, cabinInst, headInst, tailInst);
 
     const dummy = new THREE.Object3D();
@@ -226,27 +136,17 @@
       for (let i = 0; i < count; i++) {
         const v = vehicles[i];
         v.t += v.dir * v.speedT * dt;
-        if (v.t > 1) {
-          v.t = 1;
-          v.dir = -1;
-        } else if (v.t < 0) {
-          v.t = 0;
-          v.dir = 1;
-        }
-
+        if (v.t > 1) { v.t = 1; v.dir = -1; }
+        else if (v.t < 0) { v.t = 0; v.dir = 1; }
         const ln = v.lane;
-        const sideSign = v.dir;
-        const px = ln.ax + ln.dx * v.t + ln.sideX * ln.laneOffset * sideSign;
-        const pz = ln.az + ln.dz * v.t + ln.sideZ * ln.laneOffset * sideSign;
-
+        const px = ln.ax + ln.dx * v.t + ln.sideX * ln.laneOffset * v.dir;
+        const pz = ln.az + ln.dz * v.t + ln.sideZ * ln.laneOffset * v.dir;
         const yNow = getGroundY(px, pz) + 0.45;
         const fwdX = ln.ux * v.dir;
         const fwdZ = ln.uz * v.dir;
         const yAhead = getGroundY(px + fwdX * 4.5, pz + fwdZ * 4.5) + 0.45;
-
         const yaw = Math.atan2(fwdX, fwdZ);
         const pitch = Math.atan2(yAhead - yNow, 4.5);
-
         const sp = v.spec;
 
         dummy.position.set(px, yNow + sp.height * 0.5, pz);
@@ -272,7 +172,6 @@
         dummy.updateMatrix();
         tailInst.setMatrixAt(i, dummy.matrix);
       }
-
       bodyInst.instanceMatrix.needsUpdate = true;
       cabinInst.instanceMatrix.needsUpdate = true;
       headInst.instanceMatrix.needsUpdate = true;
@@ -281,9 +180,7 @@
 
     function update(dt, timeOfDay) {
       if (!enabled) return;
-      const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
-      updateMatrices(safeDt);
-
+      updateMatrices(Math.min(0.05, Math.max(0.001, dt || 0.016)));
       const h = typeof timeOfDay === 'number' ? timeOfDay : (WORLD.state.timeOfDay || 10.5);
       const isNight = (h >= 18.0 || h <= 6.2) ? 1 : 0;
       if (isNight !== lastNight) {
@@ -293,22 +190,12 @@
       }
     }
 
-    function setEnabled(flag) {
-      enabled = Boolean(flag);
-      root.visible = enabled;
-    }
-
     updateMatrices(0);
-
-    WORLD.api.setModuleHealth(
-      'world/traffic3d',
-      'ok',
-      count + ' live vehicles across ' + lanes.length + ' road lanes'
-    );
+    WORLD.api.setModuleHealth('world/traffic3d', 'ok', count + ' live vehicles across ' + lanes.length + ' road lanes');
 
     return {
       update: update,
-      setEnabled: setEnabled,
+      setEnabled: function (flag) { enabled = Boolean(flag); root.visible = enabled; },
       getVehicleCount: function () { return count; },
       root: root,
     };
