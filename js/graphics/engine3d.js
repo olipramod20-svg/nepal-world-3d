@@ -1,10 +1,12 @@
 /**
  * Nepal World 3D — Three.js 3D Engine & Sky/Lighting Rig (js/graphics/engine3d.js)
- * Phase 2 / 200+
+ * Phase 3 / 200+
  *
  * Sets up the WebGL renderer (capped DPR for 60 FPS on Lenovo i5 iGPU + Android),
- * atmospheric Himalayan sky dome, directional sun + hemisphere light, fog,
- * quality presets (low | medium | high), and a smooth orbit/fly camera controller.
+ * atmospheric Himalayan sky dome, directional sun + hemisphere light, adaptive
+ * distance-scaled fog, quality presets (low | medium | high), and an unlocked
+ * orbit/fly camera controller supporting 8m street close-up to 12,000m full-Nepal
+ * orbital zoom.
  */
 (function (global) {
   'use strict';
@@ -13,6 +15,11 @@
   if (!WORLD) {
     throw new Error('WORLD.api must load before js/graphics/engine3d.js');
   }
+
+  const ZOOM_MIN = 8;
+  const ZOOM_MAX = 12000;
+  const PITCH_MIN = 0.08;
+  const PITCH_MAX = 1.52;
 
   const QUALITY_PRESETS = {
     low: {
@@ -101,8 +108,8 @@
     const camera = new THREE.PerspectiveCamera(
       58,
       Math.max(1, global.innerWidth) / Math.max(1, global.innerHeight),
-      1.5,
-      9000
+      1.2,
+      36000
     );
 
     // Lighting rig: Hemisphere sky/ground + Directional sun + subtle rim fill
@@ -118,8 +125,9 @@
     fillLight.position.set(-500, 320, -400);
     scene.add(fillLight);
 
-    // Atmospheric gradient sky dome
-    const skyGeo = new THREE.SphereGeometry(5200, 28, 16);
+    // Expanded atmospheric gradient sky dome (stays outside max 12,000m orbital zoom)
+    const skyRadius = 24000;
+    const skyGeo = new THREE.SphereGeometry(skyRadius, 28, 16);
     const skyColors = [];
     const skyPos = skyGeo.attributes.position;
     const colorTop = new THREE.Color(0x1f5ca8);
@@ -128,7 +136,7 @@
     const tmpColor = new THREE.Color();
 
     for (let i = 0; i < skyPos.count; i++) {
-      const ny = skyPos.getY(i) / 5200;
+      const ny = skyPos.getY(i) / skyRadius;
       if (ny >= 0) {
         tmpColor.copy(colorHorizon).lerp(colorTop, Math.pow(Math.min(1, ny), 0.58));
       } else {
@@ -146,20 +154,20 @@
     const skyDome = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyDome);
 
-    // Glowing sun disc
+    // Glowing sun disc scaled for expanded orbital sky dome
     const sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(78, 14, 12),
+      new THREE.SphereGeometry(280, 14, 12),
       new THREE.MeshBasicMaterial({ color: 0xfff5c0, fog: false })
     );
     scene.add(sunDisc);
 
     // Subtle starfield visible at night / dusk
-    const starCount = 420;
+    const starCount = 480;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(Math.random() * 0.85 + 0.12);
-      const r = 4600;
+      const r = 21000;
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPos[i * 3 + 1] = r * Math.cos(phi);
       starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -168,7 +176,7 @@
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 16,
+      size: 48,
       transparent: true,
       opacity: 0,
       fog: false,
@@ -202,6 +210,8 @@
       targetX: WORLD.state.camera.x,
       targetZ: WORLD.state.camera.z,
       targetY: getScaleY(WORLD.api.getElevationAt(WORLD.state.camera.x, WORLD.state.camera.z)),
+      zoomMin: ZOOM_MIN,
+      zoomMax: ZOOM_MAX,
     };
 
     // Update sky, fog & sun angle from timeOfDay (0..24)
@@ -215,12 +225,16 @@
       const sunsetFactor = WORLD.api.clamp(1 - Math.abs(elev - 0.12) * 3.8, 0, 1) * (elev > -0.2 ? 1 : 0);
 
       // Sun orbit relative to camera target
-      const sunRadius = 2400;
+      const sunRadius = 3200;
       const sx = rig.targetX + Math.cos(angle) * sunRadius * 0.85;
       const sy = Math.max(-350, elev * sunRadius * 0.92);
-      const sz = rig.targetZ + Math.sin(angle * 0.5) * 650;
+      const sz = rig.targetZ + Math.sin(angle * 0.5) * 850;
       sunLight.position.set(sx, sy + 200, sz);
-      sunDisc.position.set(rig.targetX + Math.cos(angle) * 3900, Math.max(-500, elev * 3600), rig.targetZ - 900);
+      sunDisc.position.set(
+        rig.targetX + Math.cos(angle) * 18000,
+        Math.max(-2200, elev * 16500),
+        rig.targetZ - 4200
+      );
 
       // Interpolate sky/fog colors
       const nightSky = new THREE.Color(0x071022);
@@ -242,8 +256,9 @@
 
     function applyCamera() {
       rig.distance += (rig.targetDistance - rig.distance) * 0.16;
-      rig.distance = WORLD.api.clamp(rig.distance, 38, 1250);
-      rig.pitch = WORLD.api.clamp(rig.pitch, 0.14, 1.38);
+      rig.distance = WORLD.api.clamp(rig.distance, ZOOM_MIN, ZOOM_MAX);
+      rig.targetDistance = WORLD.api.clamp(rig.targetDistance, ZOOM_MIN, ZOOM_MAX);
+      rig.pitch = WORLD.api.clamp(rig.pitch, PITCH_MIN, PITCH_MAX);
 
       const groundY = getScaleY(WORLD.api.getElevationAt(WORLD.state.camera.x, WORLD.state.camera.z));
       rig.targetX = WORLD.api.clamp(
@@ -256,20 +271,48 @@
         -WORLD.constants.HALF_HEIGHT,
         WORLD.constants.HALF_HEIGHT
       );
-      rig.targetY += (groundY + rig.heightOffset - rig.targetY) * 0.14;
+
+      // Taper target height offset smoothly when zoomed close to street level
+      const dynamicHeight = Math.min(rig.heightOffset, Math.max(2.5, rig.distance * 0.22));
+      rig.targetY += (groundY + dynamicHeight - rig.targetY) * 0.14;
 
       const cosP = Math.cos(rig.pitch);
       const cx = rig.targetX + Math.sin(rig.yaw) * cosP * rig.distance;
       const cy = rig.targetY + Math.sin(rig.pitch) * rig.distance;
       const cz = rig.targetZ + Math.cos(rig.yaw) * cosP * rig.distance;
 
-      // Never sink camera below terrain surface
-      const camGround = getScaleY(WORLD.api.getElevationAt(cx, cz)) + 14;
+      // Adaptive ground clearance so street close-up (8m) stays low and crisp
+      const clearance = Math.max(2.5, Math.min(14, rig.distance * 0.18));
+      const camGround = getScaleY(WORLD.api.getElevationAt(cx, cz)) + clearance;
       camera.position.set(cx, Math.max(cy, camGround), cz);
       camera.lookAt(rig.targetX, rig.targetY, rig.targetZ);
 
+      // Scale fog dynamically with zoom distance so orbital full-Nepal view stays crisp
+      const distFactor = Math.max(1, rig.distance / 420);
+      scene.fog.near = preset.fogNear * distFactor;
+      scene.fog.far = Math.max(preset.fogFar * distFactor, rig.distance * 2.6 + 1800);
+
       skyDome.position.set(rig.targetX, rig.targetY, rig.targetZ);
       stars.position.set(rig.targetX, 0, rig.targetZ);
+    }
+
+    function setZoomDistance(nextDist) {
+      rig.targetDistance = WORLD.api.clamp(WORLD.api.safeNumber(nextDist, rig.targetDistance), ZOOM_MIN, ZOOM_MAX);
+      WORLD.hooks.emit('engine3d:zoomChanged', { targetDistance: rig.targetDistance, zoomMin: ZOOM_MIN, zoomMax: ZOOM_MAX });
+      return rig.targetDistance;
+    }
+
+    function zoomBy(factor) {
+      const safeFactor = Math.max(0.05, Math.min(20, WORLD.api.safeNumber(factor, 1)));
+      return setZoomDistance(rig.targetDistance * safeFactor);
+    }
+
+    function zoomFullNepal() {
+      WORLD.state.camera.x = 0;
+      WORLD.state.camera.z = 0;
+      rig.yaw = 0;
+      rig.pitch = 1.28;
+      return setZoomDistance(9800);
     }
 
     function setQuality(nextQuality) {
@@ -278,8 +321,9 @@
       preset = QUALITY_PRESETS[nextQuality];
       WORLD.state.settings.quality = nextQuality;
       renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, preset.pixelRatioMax));
-      scene.fog.near = preset.fogNear;
-      scene.fog.far = preset.fogFar;
+      const distFactor = Math.max(1, rig.distance / 420);
+      scene.fog.near = preset.fogNear * distFactor;
+      scene.fog.far = Math.max(preset.fogFar * distFactor, rig.distance * 2.6 + 1800);
       sunLight.castShadow = preset.shadows;
       WORLD.hooks.emit('engine3d:qualityChanged', { quality: qualityKey, preset: preset });
       return true;
@@ -313,11 +357,16 @@
       renderer: renderer,
       groups: groups,
       rig: rig,
+      ZOOM_MIN: ZOOM_MIN,
+      ZOOM_MAX: ZOOM_MAX,
       getPreset: function () { return preset; },
       getQuality: function () { return qualityKey; },
       setQuality: setQuality,
       updateDayNight: updateDayNight,
       getScaleY: getScaleY,
+      setZoomDistance: setZoomDistance,
+      zoomBy: zoomBy,
+      zoomFullNepal: zoomFullNepal,
       resize: resize,
       render: render,
       resetView: function () {
@@ -328,7 +377,11 @@
     };
 
     WORLD.api.registerSystem('graphics/engine3d', engine);
-    WORLD.api.setModuleHealth('graphics/engine3d', 'ok', 'WebGL ready · quality=' + qualityKey);
+    WORLD.api.setModuleHealth(
+      'graphics/engine3d',
+      'ok',
+      'WebGL ready · quality=' + qualityKey + ' · zoom=' + ZOOM_MIN + 'm–' + ZOOM_MAX + 'm'
+    );
     return engine;
   }
 
