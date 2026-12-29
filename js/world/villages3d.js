@@ -99,20 +99,26 @@
     return typeof v === 'number' && Number.isFinite(v);
   }
 
+  function toWorldY(meters) {
+    const eng = WORLD.api && typeof WORLD.api.getSystem === 'function' ? WORLD.api.getSystem('graphics/engine3d') : null;
+    if (eng && typeof eng.getScaleY === 'function') return eng.getScaleY(meters);
+    return (meters - 60) * 0.048;
+  }
+
   function safeElevation(terrain, x, z, fallback) {
+    if (WORLD.api && typeof WORLD.api.getElevationAt === 'function') {
+      const m = WORLD.api.getElevationAt(x, z);
+      if (isFiniteNum(m)) return toWorldY(m);
+    }
+    if (WORLD.api && typeof WORLD.api.getElevation === 'function') {
+      const m = WORLD.api.getElevation(x, z);
+      if (isFiniteNum(m)) return toWorldY(m);
+    }
     if (terrain && typeof terrain.getHeight === 'function') {
       const h = terrain.getHeight(x, z);
       if (isFiniteNum(h)) return h;
     }
-    if (terrain && typeof terrain.sampleHeight === 'function') {
-      const h = terrain.sampleHeight(x, z);
-      if (isFiniteNum(h)) return h;
-    }
-    if (typeof WORLD.api.getElevation === 'function') {
-      const h = WORLD.api.getElevation(x, z);
-      if (isFiniteNum(h)) return h;
-    }
-    return isFiniteNum(fallback) ? fallback : 0;
+    return isFiniteNum(fallback) ? toWorldY(fallback) : 0;
   }
 
   function estimateSlope(terrain, x, z, fallback) {
@@ -861,7 +867,7 @@
           const rng = site.rng;
           const vx = site.x;
           const vz = site.z;
-          const vy = safeElevation(terrain, vx, vz, city.elevation ? city.elevation * 0.1 : 0);
+          const vy = safeElevation(terrain, vx, vz, city.elevation || 100);
 
           // Civic village heart
           addVillageHeart(b, dummy, terrain, vx, vz, belt, site.angle, rng);
