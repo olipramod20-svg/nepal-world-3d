@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1422" />
-  <title>Nepal World 3D — Phase 2 Live 3D World</title>
+  <title>Nepal World 3D — Phase 3 Living World</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -16,8 +16,8 @@
     <div id="loading-screen" class="overlay-screen">
       <div class="loading-card">
         <div class="badge-row">
-          <span class="pill gold">Phase 2 / 200+</span>
-          <span class="pill cyan">56 Cities · 6 Jungles · Live 3D</span>
+          <span class="pill gold">Phase 3 / 200+</span>
+          <span class="pill cyan">56 Cities · 6 Jungles · Full Zoom</span>
         </div>
         <h1>Nepal World 3D</h1>
         <p id="loading-status">Initializing WORLD.api &amp; Crash Shield...</p>
@@ -54,7 +54,7 @@
       <button id="btn-pause" class="hud-btn" type="button">Pause</button>
     </div>
 
-    <!-- Phase 2: 3D Environment Controls Bar -->
+    <!-- Phase 2 & 3: Environment + Unlimited Zoom Controls Bar -->
     <div id="controls-3d-bar" class="hud-panel controls-3d-bar">
       <label class="ctrl-item" for="time-of-day-slider">
         <span>Sky <strong id="time-of-day-readout">10:30</strong></span>
@@ -73,6 +73,14 @@
         <option value="high">High</option>
       </select>
       <button id="btn-reset-cam" class="hud-btn" type="button">Reset Cam</button>
+    </div>
+
+    <!-- Universal Zoom Controls (Works in both 3D World & 2D Atlas) -->
+    <div id="zoom-controls" class="hud-panel compact zoom-controls">
+      <button id="btn-zoom-in" class="hud-btn" type="button" title="Zoom In (+)">+</button>
+      <span id="zoom-readout" class="zoom-readout">280m</span>
+      <button id="btn-zoom-out" class="hud-btn" type="button" title="Zoom Out (-)">−</button>
+      <button id="btn-zoom-full" class="hud-btn primary" type="button" title="Full Nepal View (0)">Full Nepal</button>
     </div>
 
     <!-- Bottom-Left Minimap -->
@@ -94,7 +102,7 @@
     <div id="hud-bottom-right" class="hud-panel compact">
       <label class="select-label" for="city-jump-select">Fast Travel</label>
       <select id="city-jump-select" aria-label="Jump to city"></select>
-      <div class="touch-hint">Drag / Scroll · WASD / Arrows to pan map</div>
+      <div class="touch-hint">Drag / Pinch / Scroll · WASD · +/− Zoom · 0 Full Nepal</div>
     </div>
 
     <!-- Atlas Drawer Modal (56 Cities & 6 Jungles) -->
@@ -137,14 +145,16 @@
     </div>
   </div>
 
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
   <!-- Phase 1 Core Modules (Locked Order) -->
   <script src="js/core/api.js"></script>
   <script src="js/core/debug.js"></script>
   <script src="js/data/worldAtlas.js"></script>
   <script src="js/core/bootstrap.js"></script>
 
-  <!-- Phase 2: Three.js r128 + 3D World Modules -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Phase 2 Live 3D World Modules -->
   <script src="js/graphics/engine3d.js"></script>
   <script src="js/world/terrain3d.js"></script>
   <script src="js/world/landmarks3d.js"></script>
@@ -152,6 +162,13 @@
   <script src="js/world/utilities3d.js"></script>
   <script src="js/world/atmosphere3d.js"></script>
   <script src="js/world/traffic3d.js"></script>
+
+  <!-- Phase 3 Bridges, City Details & Animated Water Modules -->
+  <script src="js/world/bridges3d.js"></script>
+  <script src="js/world/cityDetails3d.js"></script>
+  <script src="js/world/waterAnim3d.js"></script>
+
+  <!-- Master 3D Controller -->
   <script src="js/core/controller3d.js"></script>
 </body>
 </html>
