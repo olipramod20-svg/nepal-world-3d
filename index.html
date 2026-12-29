@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1422" />
+  <title>Nepal World 3D — Phase 1 Foundation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Nepal World 3D viewport"></canvas>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="overlay-screen">
+      <div class="loading-card">
+        <div class="badge-row">
+          <span class="pill gold">Phase 1 / 200+</span>
+          <span class="pill cyan">56 Cities · 6 Jungles</span>
+        </div>
+        <h1>Nepal World 3D</h1>
+        <p id="loading-status">Initializing WORLD.api &amp; Crash Shield...</p>
+        <div class="progress-track">
+          <div id="loading-bar" class="progress-fill"></div>
+        </div>
+        <div class="loading-meta">
+          <span>Himalaya · Mid-Hills · Terai</span>
+          <span id="loading-pct">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Left Minimal HUD -->
+    <header id="hud-top-left" class="hud-panel">
+      <div class="hud-title-row">
+        <span class="dot-live"></span>
+        <strong id="hud-location">Kathmandu Valley</strong>
+        <span id="hud-region" class="hud-chip">Bagmati</span>
+      </div>
+      <div class="hud-stats">
+        <span>FPS: <strong id="hud-fps">--</strong></span>
+        <span>Elev: <strong id="hud-elev">--m</strong></span>
+        <span>Belt: <strong id="hud-belt">Mid-Hills</strong></span>
+      </div>
+      <div id="hud-landmarks" class="hud-subline">Near: Basantapur · Dharahara</div>
+    </header>
+
+    <!-- Top-Right Controls -->
+    <div id="hud-top-right" class="hud-panel compact">
+      <button id="btn-atlas" class="hud-btn" type="button">Atlas (56)</button>
+      <button id="btn-health" class="hud-btn" type="button">Health</button>
+      <button id="btn-pause" class="hud-btn" type="button">Pause</button>
+    </div>
+
+    <!-- Bottom-Left Minimap -->
+    <aside id="minimap-wrap" class="hud-panel minimap-panel">
+      <div class="minimap-head">
+        <span>Nepal Atlas Map</span>
+        <span id="hud-coords">0, 0</span>
+      </div>
+      <canvas id="minimap-canvas" width="240" height="128"></canvas>
+      <div class="minimap-legend">
+        <span><i class="leg-dot metro"></i>Metro</span>
+        <span><i class="leg-dot city"></i>City</span>
+        <span><i class="leg-dot village"></i>Village</span>
+        <span><i class="leg-dot jungle"></i>Jungle</span>
+      </div>
+    </aside>
+
+    <!-- Bottom-Right Quick Jump / Mobile Controls -->
+    <div id="hud-bottom-right" class="hud-panel compact">
+      <label class="select-label" for="city-jump-select">Fast Travel</label>
+      <select id="city-jump-select" aria-label="Jump to city"></select>
+      <div class="touch-hint">Drag / Scroll · WASD / Arrows to pan map</div>
+    </div>
+
+    <!-- Atlas Drawer Modal (56 Cities & 6 Jungles) -->
+    <div id="atlas-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Nepal World Atlas">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2>World Atlas — 56 Settlements &amp; 6 Jungles</h2>
+            <p class="modal-sub">Click any city, town, village, or jungle to jump there on the live map.</p>
+          </div>
+          <button id="btn-close-atlas" class="hud-btn" type="button">Close</button>
+        </div>
+        <div class="atlas-toolbar">
+          <input id="atlas-search" type="search" placeholder="Search city, landmark, region, or jungle..." />
+          <select id="atlas-region-filter" aria-label="Filter by region">
+            <option value="ALL">All Regions (7)</option>
+          </select>
+        </div>
+        <div id="atlas-list" class="atlas-grid"></div>
+      </div>
+    </div>
+
+    <!-- Crash Shield / Health Overlay -->
+    <div id="crash-shield" class="modal hidden" role="alertdialog" aria-modal="true" aria-label="System Diagnostics">
+      <div class="modal-card danger-card">
+        <div class="modal-head">
+          <div>
+            <h2 id="shield-title">Crash Shield — Module Health</h2>
+            <p id="shield-sub" class="modal-sub">Real-time diagnostics for safe 200+ phase growth.</p>
+          </div>
+          <button id="btn-close-shield" class="hud-btn" type="button">Close</button>
+        </div>
+        <div id="shield-error-box" class="error-box hidden"></div>
+        <div id="shield-modules" class="module-list"></div>
+        <div class="modal-actions">
+          <button id="btn-copy-error" class="hud-btn primary" type="button">Copy Diagnostics</button>
+          <button id="btn-reload-safe" class="hud-btn" type="button">Reload</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 1 Core Modules (Locked Order) -->
+  <script src="js/core/api.js"></script>
+  <script src="js/core/debug.js"></script>
+  <script src="js/data/worldAtlas.js"></script>
+  <script src="js/core/bootstrap.js"></script>
+</body>
+</html>
