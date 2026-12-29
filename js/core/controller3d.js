@@ -188,6 +188,54 @@
 
     if (terrain) terrain.update(true);
 
+    // Three.js r128 guard: prevent shared materials between colored and uncolored
+    // InstancedMeshes (fixes "Cannot read properties of null (reading 'isInterleavedBufferAttribute')")
+    // and hide any mesh with a null buffer attribute.
+    function sanitizeSceneForR128(sceneObj) {
+      if (!sceneObj || typeof sceneObj.traverse !== 'function') return { fixedMaterials: 0, hiddenMeshes: 0 };
+      const coloredMatUuids = new Set();
+      const uncoloredInstanced = [];
+      let fixedMaterials = 0;
+      let hiddenMeshes = 0;
+
+      sceneObj.traverse(function (obj) {
+        if (!obj || !obj.visible) return;
+        const geo = obj.geometry;
+        if (geo && geo.attributes) {
+          const keys = Object.keys(geo.attributes);
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (geo.attributes[k] === null) {
+              delete geo.attributes[k];
+              hiddenMeshes++;
+            }
+          }
+          if (!geo.attributes.position && (obj.isMesh || obj.isLine || obj.isPoints)) {
+            obj.visible = false;
+            hiddenMeshes++;
+            return;
+          }
+        }
+        if (obj.isInstancedMesh && obj.material && !Array.isArray(obj.material)) {
+          if (obj.instanceColor) {
+            coloredMatUuids.add(obj.material.uuid);
+          } else {
+            uncoloredInstanced.push(obj);
+          }
+        }
+      });
+
+      for (let i = 0; i < uncoloredInstanced.length; i++) {
+        const mesh = uncoloredInstanced[i];
+        if (mesh.material && coloredMatUuids.has(mesh.material.uuid) && typeof mesh.material.clone === 'function') {
+          mesh.material = mesh.material.clone();
+          mesh.material.needsUpdate = true;
+          fixedMaterials++;
+        }
+      }
+      return { fixedMaterials: fixedMaterials, hiddenMeshes: hiddenMeshes };
+    }
+
     // State flags
     let mode3d = true;
     let trafficEnabled = true;
@@ -911,6 +959,12 @@
           renderPassportIfOpen();
         }
       });
+      WORLD.hooks.on('interiors:ready', function () {
+        sanitizeSceneForR128(engine.scene);
+      });
+      WORLD.hooks.on('villages:ready', function () {
+        sanitizeSceneForR128(engine.scene);
+      });
       WORLD.hooks.on('camera:jumped', function (payload) {
         if (isPlayerMode() && player && payload && typeof payload.x === 'number' && typeof payload.z === 'number') {
           player.teleportTo(payload.x, payload.z, { mode: 'player' });
@@ -975,10 +1029,23 @@
             updatePlayerAndWorldHUD();
           }
 
-          if (playerActive && engine.renderer && engine.scene && engine.camera) {
-            engine.renderer.render(engine.scene, engine.camera);
-          } else {
-            engine.render();
+          try {
+            if (playerActive && engine.renderer && engine.scene && engine.camera) {
+              engine.renderer.render(engine.scene, engine.camera);
+            } else {
+              engine.render();
+            }
+          } catch (renderErr) {
+            const fixInfo = sanitizeSceneForR128(engine.scene);
+            if (fixInfo.fixedMaterials > 0 || fixInfo.hiddenMeshes > 0) {
+              if (playerActive && engine.renderer && engine.scene && engine.camera) {
+                engine.renderer.render(engine.scene, engine.camera);
+              } else {
+                engine.render();
+              }
+            } else {
+              throw renderErr;
+            }
           }
         });
       }
@@ -986,6 +1053,7 @@
       global.requestAnimationFrame(loop3d);
     }
 
+    sanitizeSceneForR128(engine.scene);
     WORLD.state.phase = 5;
     WORLD.state.version = '0.5.0-3d';
     bindEvents();
