@@ -4,19 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1422" />
-  <title>Nepal World 3D — Phase 1 Foundation</title>
+  <title>Nepal World 3D — Phase 2 Live 3D World</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
-    <canvas id="game-canvas" aria-label="Nepal World 3D viewport"></canvas>
+    <div id="canvas-3d-host" aria-label="Nepal World 3D WebGL viewport"></div>
+    <canvas id="game-canvas" class="hidden" aria-label="Nepal World 2D Atlas viewport"></canvas>
 
     <!-- Loading Screen -->
     <div id="loading-screen" class="overlay-screen">
       <div class="loading-card">
         <div class="badge-row">
-          <span class="pill gold">Phase 1 / 200+</span>
-          <span class="pill cyan">56 Cities · 6 Jungles</span>
+          <span class="pill gold">Phase 2 / 200+</span>
+          <span class="pill cyan">56 Cities · 6 Jungles · Live 3D</span>
         </div>
         <h1>Nepal World 3D</h1>
         <p id="loading-status">Initializing WORLD.api &amp; Crash Shield...</p>
@@ -47,9 +48,31 @@
 
     <!-- Top-Right Controls -->
     <div id="hud-top-right" class="hud-panel compact">
+      <button id="btn-mode-toggle" class="hud-btn primary" type="button">2D Atlas</button>
       <button id="btn-atlas" class="hud-btn" type="button">Atlas (56)</button>
       <button id="btn-health" class="hud-btn" type="button">Health</button>
       <button id="btn-pause" class="hud-btn" type="button">Pause</button>
+    </div>
+
+    <!-- Phase 2: 3D Environment Controls Bar -->
+    <div id="controls-3d-bar" class="hud-panel controls-3d-bar">
+      <label class="ctrl-item" for="time-of-day-slider">
+        <span>Sky <strong id="time-of-day-readout">10:30</strong></span>
+        <input id="time-of-day-slider" type="range" min="0" max="24" step="0.25" value="10.5" />
+      </label>
+      <select id="weather-select" class="ctrl-select" aria-label="Weather mode">
+        <option value="clear">Clear</option>
+        <option value="mist">Mist</option>
+        <option value="rain">Rain</option>
+        <option value="snow">Snow</option>
+      </select>
+      <button id="btn-traffic-toggle" class="hud-btn" type="button">Traffic: On</button>
+      <select id="quality-select" class="ctrl-select" aria-label="Graphics quality">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+      <button id="btn-reset-cam" class="hud-btn" type="button">Reset Cam</button>
     </div>
 
     <!-- Bottom-Left Minimap -->
@@ -119,5 +142,16 @@
   <script src="js/core/debug.js"></script>
   <script src="js/data/worldAtlas.js"></script>
   <script src="js/core/bootstrap.js"></script>
+
+  <!-- Phase 2: Three.js r128 + 3D World Modules -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/graphics/engine3d.js"></script>
+  <script src="js/world/terrain3d.js"></script>
+  <script src="js/world/landmarks3d.js"></script>
+  <script src="js/world/roads3d.js"></script>
+  <script src="js/world/utilities3d.js"></script>
+  <script src="js/world/atmosphere3d.js"></script>
+  <script src="js/world/traffic3d.js"></script>
+  <script src="js/core/controller3d.js"></script>
 </body>
 </html>
