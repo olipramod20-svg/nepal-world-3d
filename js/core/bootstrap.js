@@ -596,15 +596,51 @@
     canvas.addEventListener('pointerup', endPointer);
     canvas.addEventListener('pointercancel', endPointer);
 
+    const activeTouches2d = new Map();
+    function get2dPinchDist() {
+      const pts = Array.from(activeTouches2d.values());
+      if (pts.length < 2) return 0;
+      const dx = pts[0].x - pts[1].x;
+      const dy = pts[0].y - pts[1].y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    canvas.addEventListener('pointerdown', function (e) {
+      activeTouches2d.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouches2d.size === 2) pointer.pinchDist = get2dPinchDist();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (activeTouches2d.has(e.pointerId)) {
+        activeTouches2d.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activeTouches2d.size >= 2) {
+        const d = get2dPinchDist();
+        if (pointer.pinchDist > 12 && d > 12) {
+          WORLD.state.camera.targetZoom = WORLD.api.clamp(
+            WORLD.state.camera.targetZoom * (d / pointer.pinchDist),
+            0.02,
+            18.0
+          );
+        }
+        pointer.pinchDist = d;
+      }
+    });
+    const end2dTouch = function (e) {
+      activeTouches2d.delete(e.pointerId);
+      if (activeTouches2d.size < 2) pointer.pinchDist = 0;
+    };
+    canvas.addEventListener('pointerup', end2dTouch);
+    canvas.addEventListener('pointercancel', end2dTouch);
+
     canvas.addEventListener(
       'wheel',
       function (e) {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.86 : 1.16;
+        const factor = e.deltaY > 0 ? 0.84 : 1.19;
         WORLD.state.camera.targetZoom = WORLD.api.clamp(
           WORLD.state.camera.targetZoom * factor,
-          0.08,
-          2.8
+          0.02,
+          18.0
         );
       },
       { passive: false }
