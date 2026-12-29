@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1422" />
-  <title>Nepal World 3D — Phase 4 Living Country</title>
+  <title>Nepal World 3D — Phase 5 Audio, Teahouses, Treks &amp; Save</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -16,8 +16,8 @@
     <div id="loading-screen" class="overlay-screen">
       <div class="loading-card">
         <div class="badge-row">
-          <span class="pill gold">Phase 4 / 200+</span>
-          <span class="pill cyan">172 Villages · Wildlife · Avatar</span>
+          <span class="pill gold">Phase 5 / 200+</span>
+          <span class="pill cyan">Audio · Teahouses · 7 Treks · Save</span>
         </div>
         <h1>Nepal World 3D</h1>
         <p id="loading-status">Initializing WORLD.api &amp; Crash Shield...</p>
@@ -49,12 +49,14 @@
     <!-- Top-Right Controls -->
     <div id="hud-top-right" class="hud-panel compact">
       <button id="btn-mode-toggle" class="hud-btn primary" type="button">2D Atlas</button>
+      <button id="btn-passport" class="hud-btn gold-btn" type="button" title="Trek Passport & Save (P)">Passport (P)</button>
+      <button id="btn-quick-save" class="hud-btn" type="button" title="Quick Save (K)">Save (K)</button>
       <button id="btn-atlas" class="hud-btn" type="button">Atlas (56)</button>
       <button id="btn-health" class="hud-btn" type="button">Health</button>
       <button id="btn-pause" class="hud-btn" type="button">Pause</button>
     </div>
 
-    <!-- Phase 2 & 3: Environment + Unlimited Zoom Controls Bar -->
+    <!-- Phase 2, 3 & 5: Environment + Audio Controls Bar -->
     <div id="controls-3d-bar" class="hud-panel controls-3d-bar">
       <label class="ctrl-item" for="time-of-day-slider">
         <span>Sky <strong id="time-of-day-readout">10:30</strong></span>
@@ -67,6 +69,10 @@
         <option value="snow">Snow</option>
       </select>
       <button id="btn-traffic-toggle" class="hud-btn" type="button">Traffic: On</button>
+      <button id="btn-audio-mute" class="hud-btn active" type="button" title="Toggle Audio (M)">Audio: On (M)</button>
+      <label class="ctrl-item compact-vol" for="audio-volume-slider" title="Master Volume">
+        <input id="audio-volume-slider" type="range" min="0" max="100" step="2" value="72" />
+      </label>
       <select id="quality-select" class="ctrl-select" aria-label="Graphics quality">
         <option value="low">Low</option>
         <option value="medium" selected>Medium</option>
@@ -75,15 +81,24 @@
       <button id="btn-reset-cam" class="hud-btn" type="button">Reset Cam</button>
     </div>
 
-    <!-- Phase 4: Layer Toggles & Playable Traveler Bar -->
+    <!-- Phase 4 & 5: Layer Toggles & Playable Traveler Bar -->
     <div id="phase4-layer-bar" class="hud-panel compact phase4-layer-bar">
       <button id="btn-layer-terraces" class="hud-btn active" type="button">Farms: On</button>
       <button id="btn-layer-switchbacks" class="hud-btn active" type="button">Tunnels: On</button>
       <button id="btn-layer-villages" class="hud-btn active" type="button">Villages: On</button>
       <button id="btn-layer-wildlife" class="hud-btn active" type="button">Wildlife: On</button>
+      <button id="btn-layer-interiors" class="hud-btn active" type="button">Tea/Shrines: On</button>
+      <button id="btn-layer-treks" class="hud-btn active" type="button" title="Toggle Trek Guide (T)">Treks: On</button>
       <button id="btn-player-mode" class="hud-btn primary" type="button" title="Toggle Playable Traveler (F)">Walk (F)</button>
       <button id="btn-camera-view" class="hud-btn" type="button" disabled title="Toggle 1st/3rd Person Camera (C)">1st/3rd (C)</button>
     </div>
+
+    <!-- Phase 5: Live Trek Tracker Pill -->
+    <button id="trek-tracker-pill" class="hud-panel trek-tracker-pill hidden" type="button" title="Open Trek Passport (P)">
+      <span id="trek-tracker-title" class="trek-pill-title">Kathmandu Heritage Walk (1/5)</span>
+      <span id="trek-tracker-stop" class="trek-pill-stop">Kathmandu Square</span>
+      <span id="trek-tracker-meta" class="trek-pill-meta">NE 120m · ~16s</span>
+    </button>
 
     <!-- Phase 4: Live Playable Traveler Telemetry Strip -->
     <div id="player-hud-bar" class="hud-panel player-hud-bar hidden">
@@ -96,6 +111,15 @@
       <span id="player-nearest" class="p-nearest">Kathmandu</span>
     </div>
 
+    <!-- Phase 5: Stopover [E] Interact Prompt -->
+    <button id="interact-prompt" class="hud-panel interact-prompt hidden" type="button">
+      <span class="interact-key">E</span>
+      <span id="interact-prompt-text">Rest at Himalayan Teahouse</span>
+    </button>
+
+    <!-- Phase 5: Toast Notification Banner -->
+    <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
     <!-- Universal Zoom Controls (Works in both 3D World & 2D Atlas) -->
     <div id="zoom-controls" class="hud-panel compact zoom-controls">
       <button id="btn-zoom-in" class="hud-btn" type="button" title="Zoom In (+)">+</button>
@@ -104,7 +128,7 @@
       <button id="btn-zoom-full" class="hud-btn primary" type="button" title="Full Nepal View (0)">Full Nepal</button>
     </div>
 
-    <!-- Phase 4: Android Virtual Touch Controls (visible in Walk mode) -->
+    <!-- Phase 4 & 5: Android Virtual Touch Controls (visible in Walk mode) -->
     <div id="touch-dpad-wrap" class="touch-dpad-wrap hidden" aria-label="Touch Movement Controls">
       <div class="touch-dpad">
         <button id="btn-touch-up" class="touch-btn up" type="button" aria-label="Walk Forward">▲</button>
@@ -113,6 +137,7 @@
         <button id="btn-touch-down" class="touch-btn down" type="button" aria-label="Walk Back">▼</button>
       </div>
       <div class="touch-actions">
+        <button id="btn-touch-interact" class="touch-action-btn interact hidden" type="button">Use E</button>
         <button id="btn-touch-sprint" class="touch-action-btn" type="button">Run</button>
         <button id="btn-touch-jump" class="touch-action-btn jump" type="button">Jump</button>
       </div>
@@ -137,7 +162,55 @@
     <div id="hud-bottom-right" class="hud-panel compact">
       <label class="select-label" for="city-jump-select">Fast Travel</label>
       <select id="city-jump-select" aria-label="Jump to city"></select>
-      <div class="touch-hint">F Walk · C 1st/3rd · WASD + Shift + Space · +/− Zoom</div>
+      <div class="touch-hint">F Walk · C POV · E Tea/Rest · P Passport · M Audio · K Save</div>
+    </div>
+
+    <!-- Phase 5: Trek Passport, Stamps & Save/Settings Drawer -->
+    <div id="passport-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Trek Passport and Save">
+      <div class="modal-card passport-card">
+        <div class="modal-head">
+          <div class="rank-row">
+            <span id="passport-rank-badge" class="rank-badge">TV</span>
+            <div>
+              <h2 id="passport-rank-title">Trail Visitor</h2>
+              <p id="passport-xp-text" class="modal-sub">0 XP · 0/7 Treks</p>
+            </div>
+          </div>
+          <button id="btn-close-passport" class="hud-btn" type="button">Close</button>
+        </div>
+        <div class="xp-track"><div id="passport-xp-fill" class="xp-fill"></div></div>
+        <div class="tab-row">
+          <button id="tab-btn-treks" class="hud-btn active" type="button">Treks (7)</button>
+          <button id="tab-btn-stamps" class="hud-btn" type="button">Stamps</button>
+          <button id="tab-btn-save" class="hud-btn" type="button">Save &amp; Presets</button>
+        </div>
+        <div id="panel-treks" class="tab-panel">
+          <div id="trek-list-container" class="trek-list"></div>
+        </div>
+        <div id="panel-stamps" class="tab-panel hidden">
+          <div id="stamp-list-container" class="stamp-grid"></div>
+        </div>
+        <div id="panel-save" class="tab-panel hidden">
+          <p id="save-summary-text" class="modal-sub">No save data yet.</p>
+          <div class="save-section">
+            <h3>1-Tap Performance Presets</h3>
+            <div id="preset-buttons-row" class="preset-row"></div>
+          </div>
+          <div class="save-section">
+            <h3>Backup Slots</h3>
+            <div id="save-slots-container" class="slots-list"></div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-save-now" class="hud-btn primary" type="button">Save Now</button>
+            <button id="btn-export-save" class="hud-btn" type="button">Export JSON</button>
+            <label class="hud-btn file-label">
+              Import JSON
+              <input id="input-import-save" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button id="btn-reset-save" class="hud-btn danger-btn" type="button">Reset</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Atlas Drawer Modal (56 Cities & 6 Jungles) -->
@@ -209,6 +282,12 @@
   <script src="js/world/villages3d.js"></script>
   <script src="js/player/playerController3d.js"></script>
   <script src="js/world/wildlifeAndNpcs3d.js"></script>
+
+  <!-- Phase 5 Audio, Teahouse Interiors, Trek Quests & Save/Settings -->
+  <script src="js/audio/soundscape3d.js"></script>
+  <script src="js/world/interiorsAndTeaShops3d.js"></script>
+  <script src="js/gameplay/trekQuests3d.js"></script>
+  <script src="js/core/saveAndSettings3d.js"></script>
 
   <!-- Master 3D Controller -->
   <script src="js/core/controller3d.js"></script>
