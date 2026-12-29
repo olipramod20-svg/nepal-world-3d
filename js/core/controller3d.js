@@ -924,7 +924,7 @@
       lastTime = now;
 
       if (mode3d && !WORLD.state.paused) {
-        WORLD.api.safeRun('controller3d.loop', function () {
+        WORLD.api.safeExecute('controller3d.loop', function () {
           const playerActive = isPlayerMode();
 
           if (!playerActive && engine.rig) {
