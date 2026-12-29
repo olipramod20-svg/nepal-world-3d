@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1422" />
-  <title>Nepal World 3D — Phase 3 Living World</title>
+  <title>Nepal World 3D — Phase 4 Living Country</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -16,8 +16,8 @@
     <div id="loading-screen" class="overlay-screen">
       <div class="loading-card">
         <div class="badge-row">
-          <span class="pill gold">Phase 3 / 200+</span>
-          <span class="pill cyan">56 Cities · 6 Jungles · Full Zoom</span>
+          <span class="pill gold">Phase 4 / 200+</span>
+          <span class="pill cyan">172 Villages · Wildlife · Avatar</span>
         </div>
         <h1>Nepal World 3D</h1>
         <p id="loading-status">Initializing WORLD.api &amp; Crash Shield...</p>
@@ -75,12 +75,47 @@
       <button id="btn-reset-cam" class="hud-btn" type="button">Reset Cam</button>
     </div>
 
+    <!-- Phase 4: Layer Toggles & Playable Traveler Bar -->
+    <div id="phase4-layer-bar" class="hud-panel compact phase4-layer-bar">
+      <button id="btn-layer-terraces" class="hud-btn active" type="button">Farms: On</button>
+      <button id="btn-layer-switchbacks" class="hud-btn active" type="button">Tunnels: On</button>
+      <button id="btn-layer-villages" class="hud-btn active" type="button">Villages: On</button>
+      <button id="btn-layer-wildlife" class="hud-btn active" type="button">Wildlife: On</button>
+      <button id="btn-player-mode" class="hud-btn primary" type="button" title="Toggle Playable Traveler (F)">Walk (F)</button>
+      <button id="btn-camera-view" class="hud-btn" type="button" disabled title="Toggle 1st/3rd Person Camera (C)">1st/3rd (C)</button>
+    </div>
+
+    <!-- Phase 4: Live Playable Traveler Telemetry Strip -->
+    <div id="player-hud-bar" class="hud-panel player-hud-bar hidden">
+      <span class="p-stat">Dir <strong id="player-heading">N</strong></span>
+      <span class="p-stat">Spd <strong id="player-speed">0.0m/s</strong></span>
+      <span class="p-stat">Alt <strong id="player-elev">1380m</strong></span>
+      <div class="p-stamina" title="Sprint Stamina">
+        <div id="player-stamina-fill" class="p-stamina-fill"></div>
+      </div>
+      <span id="player-nearest" class="p-nearest">Kathmandu</span>
+    </div>
+
     <!-- Universal Zoom Controls (Works in both 3D World & 2D Atlas) -->
     <div id="zoom-controls" class="hud-panel compact zoom-controls">
       <button id="btn-zoom-in" class="hud-btn" type="button" title="Zoom In (+)">+</button>
       <span id="zoom-readout" class="zoom-readout">280m</span>
       <button id="btn-zoom-out" class="hud-btn" type="button" title="Zoom Out (-)">−</button>
       <button id="btn-zoom-full" class="hud-btn primary" type="button" title="Full Nepal View (0)">Full Nepal</button>
+    </div>
+
+    <!-- Phase 4: Android Virtual Touch Controls (visible in Walk mode) -->
+    <div id="touch-dpad-wrap" class="touch-dpad-wrap hidden" aria-label="Touch Movement Controls">
+      <div class="touch-dpad">
+        <button id="btn-touch-up" class="touch-btn up" type="button" aria-label="Walk Forward">▲</button>
+        <button id="btn-touch-left" class="touch-btn left" type="button" aria-label="Walk Left">◀</button>
+        <button id="btn-touch-right" class="touch-btn right" type="button" aria-label="Walk Right">▶</button>
+        <button id="btn-touch-down" class="touch-btn down" type="button" aria-label="Walk Back">▼</button>
+      </div>
+      <div class="touch-actions">
+        <button id="btn-touch-sprint" class="touch-action-btn" type="button">Run</button>
+        <button id="btn-touch-jump" class="touch-action-btn jump" type="button">Jump</button>
+      </div>
     </div>
 
     <!-- Bottom-Left Minimap -->
@@ -102,7 +137,7 @@
     <div id="hud-bottom-right" class="hud-panel compact">
       <label class="select-label" for="city-jump-select">Fast Travel</label>
       <select id="city-jump-select" aria-label="Jump to city"></select>
-      <div class="touch-hint">Drag / Pinch / Scroll · WASD · +/− Zoom · 0 Full Nepal</div>
+      <div class="touch-hint">F Walk · C 1st/3rd · WASD + Shift + Space · +/− Zoom</div>
     </div>
 
     <!-- Atlas Drawer Modal (56 Cities & 6 Jungles) -->
@@ -167,6 +202,13 @@
   <script src="js/world/bridges3d.js"></script>
   <script src="js/world/cityDetails3d.js"></script>
   <script src="js/world/waterAnim3d.js"></script>
+
+  <!-- Phase 4 Farms, Switchbacks/Tunnels, 172 Villages, Avatar & Wildlife/NPCs -->
+  <script src="js/world/terracesAndFarms3d.js"></script>
+  <script src="js/world/switchbacksAndTunnels3d.js"></script>
+  <script src="js/world/villages3d.js"></script>
+  <script src="js/player/playerController3d.js"></script>
+  <script src="js/world/wildlifeAndNpcs3d.js"></script>
 
   <!-- Master 3D Controller -->
   <script src="js/core/controller3d.js"></script>
