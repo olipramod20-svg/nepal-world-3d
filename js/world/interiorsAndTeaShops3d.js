@@ -20,7 +20,7 @@
  *      - Inner sacred alcove, brass diyo oil lamp cluster, hanging bell (ghanta)
  *
  * Performance Architecture (60 FPS on Lenovo i5 iGPU + Android):
- *   - Batched THREE.InstancedMesh per shared geometry/material (~14-16 draw calls)
+ *   - Batched THREE.InstancedMesh per shared geometry/material (~24-28 draw calls)
  *   - Fixed pool of 4 reusable THREE.PointLights attached dynamically to nearest sites
  *   - Distance-culled hearth flicker, steam puffs, lantern sway & bell shimmer
  *   - Zero external assets ($0 procedural geometry & canvas-less flat PBR materials)
@@ -76,17 +76,20 @@
   }
 
   function safeElevation(x, z) {
+    let meters = NaN;
     if (WORLD.api) {
       if (typeof WORLD.api.getElevationAt === 'function') {
-        const y = WORLD.api.getElevationAt(x, z);
-        if (Number.isFinite(y)) return y;
-      }
-      if (typeof WORLD.api.getElevation === 'function') {
-        const y = WORLD.api.getElevation(x, z);
-        if (Number.isFinite(y)) return y;
+        const m = WORLD.api.getElevationAt(x, z);
+        if (Number.isFinite(m)) meters = m;
+      } else if (typeof WORLD.api.getElevation === 'function') {
+        const m = WORLD.api.getElevation(x, z);
+        if (Number.isFinite(m)) meters = m;
       }
     }
-    return 0;
+    if (!Number.isFinite(meters)) return 0;
+    const eng = WORLD.api && typeof WORLD.api.getSystem === 'function' ? WORLD.api.getSystem('graphics/engine3d') : null;
+    if (eng && typeof eng.getScaleY === 'function') return eng.getScaleY(meters);
+    return (meters - 60) * 0.048;
   }
 
   function safeCities() {
@@ -891,6 +894,7 @@
         [boxGeo, emberMat, emberStaticB, { receiveShadow: false, castShadow: false }],
       ];
 
+      // Use roofSlopeGeo for box-shaped roofs while coneGeo stays for pagoda pyramids
       const finalMeshes = [
         finalizeInstancedMesh(THREE, boxGeo, stoneMat, stoneB, staticDefs[0][3]),
         finalizeInstancedMesh(THREE, boxGeo, wallMat, wallB, staticDefs[1][3]),
@@ -913,7 +917,12 @@
 
       // Dynamic animated instanced meshes
       if (hearthGlowItems.length > 0) {
-        hearthEmberInstMesh = new THREE.InstancedMesh(sphereGeo, emberMat, hearthGlowItems.length);
+        // Use a dedicated material so Three.js r128 does not share USE_INSTANCING_COLOR
+        // between colored static ember boxes and uncolored dynamic hearth glow spheres.
+        const hearthGlowMat = trackMat(typeof emberMat.clone === 'function'
+          ? emberMat.clone()
+          : new THREE.MeshBasicMaterial({ color: 0xff6b2c }));
+        hearthEmberInstMesh = new THREE.InstancedMesh(sphereGeo, hearthGlowMat, hearthGlowItems.length);
         hearthEmberInstMesh.frustumCulled = false;
         root.add(hearthEmberInstMesh);
         dynamicAnimMeshes.push(hearthEmberInstMesh);
