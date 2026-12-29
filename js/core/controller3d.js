@@ -342,14 +342,15 @@
         const ps = player.getPlayerState();
         zoomReadout.textContent = ps.view === 'first-person' ? '1st POV' : '3rd Cam';
       } else {
-        const dist = engine.rig && typeof engine.rig.dist === 'number' ? engine.rig.dist : 280;
+        const dist = engine.rig && typeof engine.rig.distance === 'number' ? engine.rig.distance : 280;
         zoomReadout.textContent = dist >= 1000 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm';
       }
     }
 
     function zoomInStep() {
       if (mode3d && engine.rig && !isPlayerMode()) {
-        engine.rig.targetDist = Math.max(ZOOM_MIN, (engine.rig.targetDist || 280) * 0.76);
+        if (typeof engine.zoomBy === 'function') engine.zoomBy(0.76);
+        else engine.rig.targetDistance = Math.max(ZOOM_MIN, (engine.rig.targetDistance || 280) * 0.76);
       } else if (!mode3d) {
         WORLD.state.camera.targetZoom = Math.min(18, (WORLD.state.camera.targetZoom || 0.34) * 1.35);
       }
@@ -358,7 +359,8 @@
 
     function zoomOutStep() {
       if (mode3d && engine.rig && !isPlayerMode()) {
-        engine.rig.targetDist = Math.min(ZOOM_MAX, (engine.rig.targetDist || 280) * 1.32);
+        if (typeof engine.zoomBy === 'function') engine.zoomBy(1.32);
+        else engine.rig.targetDistance = Math.min(ZOOM_MAX, (engine.rig.targetDistance || 280) * 1.32);
       } else if (!mode3d) {
         WORLD.state.camera.targetZoom = Math.max(0.02, (WORLD.state.camera.targetZoom || 0.34) * 0.74);
       }
@@ -370,8 +372,12 @@
         if (isPlayerMode() && player) player.setMode('orbit');
         WORLD.state.camera.x = 0;
         WORLD.state.camera.z = 0;
-        engine.rig.targetDist = 5200;
-        engine.rig.pitch = 1.05;
+        if (typeof engine.zoomFullNepal === 'function') {
+          engine.zoomFullNepal();
+        } else {
+          engine.rig.targetDistance = 5200;
+          engine.rig.pitch = 1.05;
+        }
       } else {
         WORLD.state.camera.x = 0;
         WORLD.state.camera.z = 0;
@@ -386,9 +392,13 @@
       WORLD.state.camera.x = 1120;
       WORLD.state.camera.z = 380;
       if (engine.rig) {
-        engine.rig.yaw = 0;
-        engine.rig.pitch = 0.72;
-        engine.rig.targetDist = 280;
+        if (typeof engine.resetCamera === 'function') {
+          engine.resetCamera();
+        } else {
+          engine.rig.yaw = 0.35;
+          engine.rig.pitch = 0.46;
+          engine.rig.targetDistance = 280;
+        }
       }
       syncModeVisibility();
       updateZoomReadout();
@@ -826,6 +836,41 @@
         });
       }
 
+      // Mouse wheel zoom & drag-to-orbit on 3D canvas (Explore Orbit mode)
+      if (host3d) {
+        let dragOrbiting = false;
+        let lastDragX = 0;
+        let lastDragY = 0;
+        host3d.addEventListener('wheel', function (e) {
+          if (!mode3d || isPlayerMode()) return;
+          e.preventDefault();
+          const factor = e.deltaY > 0 ? 1.16 : 0.86;
+          if (typeof engine.zoomBy === 'function') engine.zoomBy(factor);
+          else if (engine.rig) {
+            engine.rig.targetDistance = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, (engine.rig.targetDistance || 280) * factor));
+          }
+          updateZoomReadout();
+        }, { passive: false });
+
+        host3d.addEventListener('pointerdown', function (e) {
+          if (!mode3d || isPlayerMode() || e.button !== 0) return;
+          dragOrbiting = true;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+        });
+        global.addEventListener('pointermove', function (e) {
+          if (!dragOrbiting || !mode3d || isPlayerMode() || !engine.rig) return;
+          const dx = e.clientX - lastDragX;
+          const dy = e.clientY - lastDragY;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+          engine.rig.yaw -= dx * 0.0055;
+          engine.rig.pitch = Math.max(0.14, Math.min(1.48, (engine.rig.pitch || 0.46) + dy * 0.0045));
+        });
+        global.addEventListener('pointerup', function () { dragOrbiting = false; });
+        global.addEventListener('pointercancel', function () { dragOrbiting = false; });
+      }
+
       if (btnResetCam) btnResetCam.addEventListener('click', resetCamera);
       if (btnZoomIn) btnZoomIn.addEventListener('click', zoomInStep);
       if (btnZoomOut) btnZoomOut.addEventListener('click', zoomOutStep);
@@ -982,7 +1027,7 @@
           const playerActive = isPlayerMode();
 
           if (!playerActive && engine.rig) {
-            const distScale = Math.max(0.45, Math.min(20, (engine.rig.dist || 280) / 180));
+            const distScale = Math.max(0.45, Math.min(20, (engine.rig.distance || 280) / 180));
             const boost = keys.has('shift') ? 2.8 : 1.0;
             const moveSpeed = 140 * distScale * boost * dt;
             const sinY = Math.sin(engine.rig.yaw || 0);
