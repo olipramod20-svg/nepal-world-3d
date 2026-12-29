@@ -763,3 +763,289 @@ input[type="search"]:focus {
     width: 48px;
   }
 }
+
+/* === Phase 5: Audio, Teahouse [E] Prompt, Trek Tracker, Toast & Passport Drawer === */
+.gold-btn {
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+}
+.gold-btn:hover {
+  background: rgba(245, 158, 11, 0.28);
+}
+
+.compact-vol input[type="range"] {
+  width: 68px;
+  accent-color: #38bdf8;
+}
+
+.trek-tracker-pill {
+  position: fixed;
+  top: 122px;
+  left: 14px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  background: rgba(11, 20, 34, 0.84);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  cursor: pointer;
+  text-align: left;
+  min-width: 196px;
+}
+.trek-tracker-pill:hover {
+  border-color: rgba(251, 191, 36, 0.85);
+}
+.trek-pill-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+  font-weight: 700;
+}
+.trek-pill-stop {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.trek-pill-meta {
+  font-size: 11px;
+  color: #93c5fd;
+  font-variant-numeric: tabular-nums;
+}
+
+.interact-prompt {
+  position: fixed;
+  bottom: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  background: rgba(15, 23, 42, 0.92);
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+}
+.interact-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.toast-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #f0f9ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  max-width: 90vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.touch-action-btn.interact {
+  background: rgba(245, 158, 11, 0.85);
+  color: #0f172a;
+  border-color: #fde68a;
+  font-weight: 800;
+}
+
+/* Passport & Save/Settings Drawer */
+.passport-card {
+  width: min(680px, 94vw);
+  max-height: 84vh;
+  overflow-y: auto;
+}
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #0f172a;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.xp-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  margin: 10px 0 12px;
+}
+.xp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #f59e0b);
+  transition: width 0.25s ease;
+}
+.tab-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trek-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.trek-card {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trek-card-head,
+.trek-card-foot,
+.slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trek-card-desc {
+  margin: 0;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.38;
+}
+.trek-card-foot span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+.trek-card-btns {
+  display: flex;
+  gap: 6px;
+}
+.pill.green {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
+
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.stamp-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.stamp-card.unlocked {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+.stamp-card.locked {
+  background: rgba(30, 41, 59, 0.62);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
+.save-section h3 {
+  margin: 6px 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.slot-row {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.slot-meta {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.file-label {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.danger-btn {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+.danger-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+@media (max-width: 720px) {
+  .trek-tracker-pill {
+    top: auto;
+    bottom: 185px;
+    left: 10px;
+    min-width: 158px;
+    padding: 6px 9px;
+  }
+  .interact-prompt {
+    bottom: 152px;
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+}
