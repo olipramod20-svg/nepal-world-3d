@@ -185,17 +185,20 @@
   }
 
   function safeElevation(x, z) {
+    let meters = NaN;
     if (WORLD.api) {
       if (typeof WORLD.api.getElevationAt === 'function') {
-        const y = WORLD.api.getElevationAt(x, z);
-        if (Number.isFinite(y)) return y;
-      }
-      if (typeof WORLD.api.getElevation === 'function') {
-        const y = WORLD.api.getElevation(x, z);
-        if (Number.isFinite(y)) return y;
+        const m = WORLD.api.getElevationAt(x, z);
+        if (Number.isFinite(m)) meters = m;
+      } else if (typeof WORLD.api.getElevation === 'function') {
+        const m = WORLD.api.getElevation(x, z);
+        if (Number.isFinite(m)) meters = m;
       }
     }
-    return 0;
+    if (!Number.isFinite(meters)) return 0;
+    const eng = WORLD.api && typeof WORLD.api.getSystem === 'function' ? WORLD.api.getSystem('graphics/engine3d') : null;
+    if (eng && typeof eng.getScaleY === 'function') return eng.getScaleY(meters);
+    return (meters - 60) * 0.048;
   }
 
   function safeList(fnName) {
